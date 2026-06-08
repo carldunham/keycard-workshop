@@ -1,0 +1,24 @@
+---
+title: Configure Keycard
+description: Sign in, tour the console, register your resources, and create the application.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+Now we set up the control plane in the [Keycard console](https://console.keycard.ai). Order matters: resources first, then the application that depends on them.
+
+## What you'll do
+
+- **Sign in** with GitHub social login. Tour your **default zone**: Providers, Applications, Resources, and the Audit log. We'll explain the prepopulated Keycard CLI app and the platform-injected resources so nothing looks mysterious.
+- **Register the MCP server resource**. Its identifier is the **full URL including `/mcp`**; credential provider is **Zone Provider**.
+- **Register the datastore resource** (Snowflake).
+- **Register the LLM resource**: the Anthropic key, brokered through **vault**.
+- **Add the Linear API resource** from the catalog (Explore Resources → Linear). This auto-provisions a Linear OAuth provider.
+- **Create the application**. Dependencies are all four resources; it **provides** only the MCP server.
+
+<Checkpoint>
+Your zone has four resources and one application. The application's dependencies and "provides" are set correctly.
+</Checkpoint>

@@ -1,0 +1,128 @@
+/* ===================================================
+   Keycard Workshop · Starlight theme
+   Brand tokens lifted from docs.keycard.ai (Iris accent,
+   Geist, Lanyard slate, iridescent signature gradient).
+   =================================================== */
+
+/* ---- Fonts: self-hosted Geist (SIL OFL, via Vercel) ---- */
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Regular.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Medium.woff2') format('woff2');
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-SemiBold.woff2') format('woff2');
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono-Light.woff2') format('woff2');
+  font-weight: 300; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono-Regular.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+
+/* ---- Shared tokens ---- */
+:root {
+  --sl-font: 'Geist', system-ui, sans-serif;
+  --sl-font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+  /* Iridescent signature gradient, used sparingly (top hairline, hero) */
+  --kc-iridescent: conic-gradient(
+    from 210deg at 50% 50%,
+    #f1c6dd 0deg, #c1a4e8 50deg, #b8e2fb 86deg,
+    #f2efe8 135deg, #f9dcdd 172deg, #e1c1e5 201deg,
+    #bdafe3 225deg, #c7edeb 259deg, #e7f5eb 299deg,
+    #f2f0e7 329deg, #ddc1e1 360deg
+  );
+
+  --kc-radius: 6px;
+  --sl-line-height: 1.7;
+}
+
+/* =====================================================
+   DARK (Starlight default :root) · Lanyard slate dark
+   ===================================================== */
+:root {
+  --sl-color-accent-low: #2a2a6b;
+  --sl-color-accent: #6e6ade;        /* Iris dark */
+  --sl-color-accent-high: #c7d2fe;
+
+  --sl-color-white: #fcfcfd;          /* strongest (headings) */
+  --sl-color-gray-1: #edeef0;
+  --sl-color-gray-2: #b0b4ba;         /* body text */
+  --sl-color-gray-3: #777b84;         /* muted */
+  --sl-color-gray-4: #43484e;
+  --sl-color-gray-5: #272a2d;         /* borders */
+  --sl-color-gray-6: #18191b;         /* surfaces */
+  --sl-color-black: #111112;          /* page bg */
+
+  --sl-color-bg: #111112;
+  --sl-color-bg-nav: #141416;
+  --sl-color-bg-sidebar: #141416;
+  --sl-color-bg-inline-code: #1e1e21;
+  --sl-color-hairline-light: #202225;
+  --sl-color-hairline: #1a1a1d;
+}
+
+/* =====================================================
+   LIGHT · Lanyard slate light
+   ===================================================== */
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e0e7ff;
+  --sl-color-accent: #5151cd;         /* Iris light */
+  --sl-color-accent-high: #312e81;
+
+  --sl-color-white: #1c2024;          /* strongest (headings) */
+  --sl-color-gray-1: #1c2024;
+  --sl-color-gray-2: #60646c;         /* body text */
+  --sl-color-gray-3: #80838d;         /* muted */
+  --sl-color-gray-4: #cdced6;
+  --sl-color-gray-5: #e0e1e6;         /* borders */
+  --sl-color-gray-6: #f0f0f3;         /* surfaces */
+  --sl-color-black: #fcfcfd;          /* page bg */
+
+  --sl-color-bg: #fcfcfd;
+  --sl-color-bg-nav: #f9f9fb;
+  --sl-color-bg-sidebar: #f9f9fb;
+  --sl-color-bg-inline-code: #f0f0f3;
+  --sl-color-hairline-light: #e0e1e6;
+  --sl-color-hairline: #e8e8ec;
+}
+
+/* ---- Signature: iridescent hairline across the very top ---- */
+.page > header.header::before,
+header.header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--kc-iridescent);
+  opacity: 0.9;
+  z-index: 1;
+}
+header.header { position: relative; }
+
+/* ---- Restraint on rounding + surfaces ---- */
+.sl-markdown-content pre,
+.sl-markdown-content :not(pre) > code {
+  border-radius: var(--kc-radius);
+}
+
+/* Quiet, intentional links (no underline-everywhere noise) */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-color: color-mix(in oklch, var(--sl-color-accent) 45%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+/* Site title weight to match Geist usage on the real docs */
+.site-title { font-weight: 600; letter-spacing: -0.01em; }

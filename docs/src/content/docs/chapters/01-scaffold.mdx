@@ -1,0 +1,27 @@
+---
+title: Scaffold the MCP server
+description: Stand up an Express + Streamable HTTP MCP server with stubbed tools, no Keycard yet.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+We start with plumbing and no auth, so the moving parts are obvious before Keycard enters the picture.
+
+## What you'll do
+
+- Install `@modelcontextprotocol/sdk`, `express@^5`, `zod`.
+- Stand up an Express app with a `POST /mcp` route on a **Streamable HTTP** transport.
+- Register three **stubbed** tools returning placeholder data: `read_customer_records`, `create_linear_issue`, `delete_linear_issue`.
+- Confirm tool discovery works from your coding agent.
+
+<AgentPrompt>
+Scaffold an Express 5 server with a `POST /mcp` route using `@modelcontextprotocol/sdk` and a `StreamableHTTPServerTransport`. Register three stubbed tools (`read_customer_records`, `create_linear_issue`, `delete_linear_issue`), each returning placeholder text. No auth yet.
+</AgentPrompt>
+
+<Checkpoint>
+Your agent connects and `tools/list` shows all three tools. Calling `read_customer_records` returns placeholder records.
+</Checkpoint>

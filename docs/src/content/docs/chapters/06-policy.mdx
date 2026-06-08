@@ -1,0 +1,26 @@
+---
+title: Block it with policy
+description: Write a Cedar policy that refuses the overpermissioned delete scope, then watch it deny the action.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+Code decides *what* the tools do; policy decides what they're *allowed* to do. We draw the line at the delete scope.
+
+## What you'll do
+
+- A quick tour of **Cedar** in Keycard: default policies, `forbid` overrides `permit`, policy sets and versioning.
+- Write, validate, and **activate** a policy that denies the delete scope.
+- Ask your agent to delete an issue, and watch the request get **denied**.
+
+<AgentPrompt>
+Use the `delete_linear_issue` tool to delete the issue you just created.
+</AgentPrompt>
+
+<Checkpoint>
+The delete is denied. The denied decision, with the policy reason, appears in the audit log next to your earlier allowed calls.
+</Checkpoint>

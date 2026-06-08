@@ -1,0 +1,21 @@
+---
+title: Connect your agent
+description: Authenticate your local coding agent to the zone and verify the delegation chain in the audit log.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+Your server is protected. Now the human in front of it has to prove who they are, through their coding agent.
+
+## What you'll do
+
+- Connect your local agent to the MCP server (prefer the console's **Add to Coding Agent** flow).
+- Authenticate with **GitHub** through your zone.
+- Make a tool call and **find yourself in the audit log**: the user, the app, the token exchange.
+
+<Checkpoint>
+Your agent authenticates through Keycard, lists the tools, and your identity plus a token exchange appear in the audit log.
+</Checkpoint>

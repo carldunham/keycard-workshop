@@ -1,0 +1,23 @@
+---
+title: The finished server
+description: Run the whole thing end to end, review what you built, and where to take it next.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+## Run it end to end
+
+With your agent connected: authenticate → **read** the datastore → **create** a Linear issue with PII masked → try to **delete** and get blocked → review every hop in the **audit log**.
+
+## What you built
+
+A custom MCP server that authenticates its callers, exchanges their identity for least-privilege credentials per tool, masks sensitive data before it leaves, and enforces a hard limit through policy, with a complete audit trail.
+
+## Where to go next
+
+- Build and secure your own agent.
+- Deploy this server (we'll share written guidance).
+- Govern your coding agents with the Keycard CLI.
+- The feedback survey: please fill it out before you grab swag.

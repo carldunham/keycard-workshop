@@ -1,0 +1,60 @@
+---
+/**
+ * The gate at the end of a chapter. We don't move on until most of the room
+ * clears this. Usage:
+ *   <Checkpoint>
+ *   Your agent lists three tools and `read_customer_records` returns rows.
+ *   </Checkpoint>
+ */
+interface Props {
+	/** Optional title override. */
+	title?: string;
+}
+const { title = 'Checkpoint' } = Astro.props;
+---
+
+<aside class="kc-checkpoint not-content" aria-label={title}>
+	<div class="kc-checkpoint__head">
+		<span class="kc-checkpoint__mark" aria-hidden="true">
+			<svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+				<path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+			</svg>
+		</span>
+		<span class="kc-checkpoint__title">{title}</span>
+	</div>
+	<div class="kc-checkpoint__body"><slot /></div>
+</aside>
+
+<style>
+	.kc-checkpoint {
+		margin: 1.75rem 0;
+		padding: 1rem 1.1rem;
+		border: 1px solid color-mix(in oklch, var(--sl-color-accent) 35%, var(--sl-color-gray-5));
+		border-radius: var(--kc-radius);
+		background: color-mix(in oklch, var(--sl-color-accent) 6%, var(--sl-color-bg));
+	}
+	.kc-checkpoint__head {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		margin-bottom: 0.5rem;
+	}
+	.kc-checkpoint__mark {
+		display: grid;
+		place-items: center;
+		width: 1.35rem;
+		height: 1.35rem;
+		border-radius: 5px;
+		color: var(--sl-color-bg);
+		background: var(--sl-color-accent);
+	}
+	.kc-checkpoint__title {
+		font-size: 0.8125rem;
+		font-weight: 600;
+		letter-spacing: 0.01em;
+		color: var(--sl-color-white);
+	}
+	.kc-checkpoint__body { color: var(--sl-color-gray-2); }
+	.kc-checkpoint__body :global(p) { margin: 0; }
+	.kc-checkpoint__body :global(p + p) { margin-top: 0.5rem; }
+</style>

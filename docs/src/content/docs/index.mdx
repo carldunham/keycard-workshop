@@ -1,0 +1,54 @@
+---
+title: Build a secure MCP server
+description: A hands-on workshop. Build an LLM-enhanced MCP server, then protect it and everything it touches with Keycard.
+template: splash
+hero:
+  tagline: In a few hours you'll build a custom MCP server, wire it to a real datastore and Linear, mask PII with an LLM, and lock the whole thing down with Keycard using token exchange, scopes, and policy. From scratch.
+  image:
+    html: |
+      <img src="/logo/keycard-chip.svg" alt="" width="190" height="190" style="filter: drop-shadow(0 6px 22px rgba(81,81,205,0.16));" />
+  actions:
+    - text: Start the workshop
+      link: /chapters/00-prerequisites/
+      icon: right-arrow
+    - text: What we're building
+      link: /chapters/07-walkthrough/
+      icon: document
+      variant: minimal
+---
+
+import AgentPrompt from '../../components/AgentPrompt.astro';
+import Checkpoint from '../../components/Checkpoint.astro';
+
+## Two questions, answered by building
+
+You leave with running code and a clear answer to both:
+
+1. **How do I protect my MCP server** so only the right agents, acting for the right people, can reach it?
+2. **How do I protect the resources it talks to** (your data, Linear, anything downstream) without scattering API keys through your code?
+
+The whole thing runs on the **delegation chain**: a person signs in, their coding agent calls your server with a token, and your server exchanges that token for *least-privilege* credentials to each resource it needs. Every hop is audited. One overpermissioned action gets blocked by policy, live.
+
+## The shape of what you'll build
+
+A TypeScript MCP server (Express, Streamable HTTP) with three tools:
+
+- **`read_customer_records`** reads a datastore of (fake) customer PII.
+- **`create_linear_issue`** runs the data through an LLM that **masks the PII**, then posts a clean issue to Linear.
+- **`delete_linear_issue`** asks for a scope your Keycard policy **refuses to grant**. Watch it get denied.
+
+Each chapter is a working checkpoint. If you fall behind or break something, there's a git branch you can jump to and keep going.
+
+## How a chapter feels
+
+You'll get steps, a prompt to hand your coding agent, and a checkpoint to clear before the room moves on:
+
+<AgentPrompt>
+Scaffold an Express 5 server with a single `POST /mcp` route using `@modelcontextprotocol/sdk`. Register one stubbed tool called `read_customer_records` that returns two hard-coded fake records for now. Don't add any auth yet.
+</AgentPrompt>
+
+<Checkpoint>
+Your coding agent connects to the server and `tools/list` shows `read_customer_records`. Calling it returns your two placeholder records.
+</Checkpoint>
+
+When you're ready, [start with the prerequisites](/chapters/00-prerequisites/).

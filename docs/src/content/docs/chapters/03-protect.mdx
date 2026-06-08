@@ -1,0 +1,22 @@
+---
+title: Protect the server
+description: Add the Keycard SDK. Bearer auth on the server, then token exchange for the datastore and the LLM masking step.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+This is the heart of it. The server starts checking who's calling, and starts exchanging that caller's token for scoped credentials to the things it needs.
+
+## What you'll do
+
+- Install the Keycard SDK (`@keycardai/mcp`, `@keycardai/oauth`).
+- **Protect the endpoint**: `mcpAuthMetadataRouter` advertises your zone, `requireBearerAuth` validates the incoming token (issuer, audience, `mcp:tools`).
+- **Read the datastore** via **token exchange**: exchange the caller's token for a read-scoped credential.
+- **Mask PII** in `create_linear_issue` with the LLM (`ai` + `@ai-sdk/anthropic`, `generateObject`), the Anthropic key injected from vault by `keycard run`.
+
+<Checkpoint>
+An authenticated tool call reads real records, and the LLM returns masked text for a sample payload, verified locally with `keycard run`.
+</Checkpoint>
