@@ -22,11 +22,43 @@ It works. It is also **deliberately insecure** — that's the point. Over the wo
 ```bash
 npm install
 cp .env.example .env
-# paste LINEAR_API_KEY and LINEAR_TEAM_ID into .env
+# paste LINEAR_API_KEY into .env
 npm run dev
 ```
 
-The MCP endpoint is `http://localhost:8000/mcp`. Connect your coding agent to it and ask it to look at the open support tickets.
+The server speaks Streamable HTTP at `http://localhost:8000/mcp`. Leave `npm run dev` running and connect your coding agent to that URL.
+
+## Connect your agent
+
+**Claude Code** (and any client that supports HTTP MCP directly):
+
+```bash
+claude mcp add --transport http support-escalation http://localhost:8000/mcp
+```
+
+**Claude Desktop** (its config only launches stdio servers, so bridge with `mcp-remote`). Edit `claude_desktop_config.json` and add:
+
+```json
+{
+  "mcpServers": {
+    "support-escalation": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:8000/mcp"]
+    }
+  }
+}
+```
+
+Then fully quit and reopen Claude Desktop. (The server must already be running when the client connects.)
+
+**Codex CLI** (supports HTTP MCP directly). Edit `~/.codex/config.toml` and add:
+
+```toml
+[mcp_servers.support-escalation]
+url = "http://localhost:8000/mcp"
+```
+
+Once connected, ask your agent to look at the open support tickets and escalate one to engineering.
 
 ## Workshop
 
