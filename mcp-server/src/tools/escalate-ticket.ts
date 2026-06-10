@@ -11,6 +11,20 @@ import { getTicket } from "../tickets.js";
  * support compliance boundary, so this is a PII leak. Later in the workshop
  * an LLM masks the ticket before it crosses over.
  */
+
+/**
+ * Map the customer-reported severity to a Linear priority (0 none, 1 urgent … 4 low).
+ * This is a deterministic lookup, not an LLM call: the input is already a structured
+ * enum, so a table is simpler, faster, and can't return an invalid value. (In Ch.5 the
+ * LLM earns its place on a real classification task — assigning issue *labels*.)
+ */
+const PRIORITY_BY_SEVERITY = {
+  critical: 1,
+  high: 2,
+  medium: 3,
+  low: 4,
+} as const;
+
 export function registerEscalateTicket(server: McpServer): void {
   server.registerTool(
     "escalate_ticket",
@@ -35,7 +49,7 @@ export function registerEscalateTicket(server: McpServer): void {
         throw new Error(`No support ticket found with id ${ticketId}`);
       }
 
-      const title = `[Escalation] ${ticket.subject}`;
+      const title = `[support-escalation] ${ticket.subject}`;
       const description = [
         ticket.body,
         "---",
@@ -44,7 +58,8 @@ export function registerEscalateTicket(server: McpServer): void {
         `**Support ticket:** ${ticket.id}`,
       ].join("\n\n");
 
-      const issue = await createIssue(title, description);
+      const priority = PRIORITY_BY_SEVERITY[ticket.severity];
+      const issue = await createIssue(title, description, priority);
 
       const result = {
         ticketId: ticket.id,

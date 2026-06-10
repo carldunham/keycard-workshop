@@ -51,8 +51,8 @@ export interface CreatedIssue {
   url: string;
 }
 
-/** Create a Linear issue in the workshop team. */
-export async function createIssue(title: string, description: string): Promise<CreatedIssue> {
+/** Create a Linear issue in the workshop team. `priority` is a Linear priority int (0 none, 1 urgent … 4 low). */
+export async function createIssue(title: string, description: string, priority: number): Promise<CreatedIssue> {
   const apiKey = requireEnv("LINEAR_API_KEY");
   const teamId = requireEnv("LINEAR_TEAM_ID");
 
@@ -66,7 +66,7 @@ export async function createIssue(title: string, description: string): Promise<C
         issue { id identifier url }
       }
     }`,
-    { input: { teamId, title, description } },
+    { input: { teamId, title, description, priority } },
   );
 
   if (!data.issueCreate.success || !data.issueCreate.issue) {

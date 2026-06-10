@@ -83,6 +83,22 @@ Naming rule: **verb + the object the tool acts on (its input)**. Descriptions ar
 
 - **Input:** `{ ticketId: string (uuid) }`.
 - **v1 behavior (the leak):** title `[Escalation] <subject>`; body = ticket body **verbatim** + customer contact fields + ticket UUID; posted with the shared god key.
+- **Priority (v1, deterministic):** `severity → Linear priority` via a static lookup (`critical→1` Urgent, `high→2`, `medium→3`, `low→4`). The input is already a structured enum, so this is a table, **not** an LLM call — the teaching contrast for Ch.5. **Status:** the tool omits `stateId`, and the team has **Triage enabled**, so escalations land in the **Triage** queue (verified: API-created issues route to `triage`). This is the right semantic for agent-filed issues — a human accepts/routes them rather than them appearing mid-board — and it needs no code (the team setting does the routing). Holds across the Ch.6 `actor=app` switch, since app actors are exactly what Triage catches.
+- **Labels (Ch.5, LLM):** assigning issue labels *is* a real classification task, so it joins the §4 `generateObject` call — one structured-output pass masks PII **and** returns `labels` (constrained to the workspace's existing label set). Lands with the masking chapter; needs the workspace `labelIds` (Linear matches on IDs, not names). The chapter's framing: "the LLM doesn't just redact — it triages," and "use a table where the answer is deterministic, the model only where judgment helps."
+  - **Planned label taxonomy** (create workspace-level in Linear before Ch.5; the Ch.5 `generateObject` schema is a Zod enum of exactly these names, mapped name→`labelId` at runtime — keep names stable):
+
+    | Label | Covers | Seed ticket |
+    |---|---|---|
+    | `payments` | billing, charges, invoicing, refunds | double-charge (critical) |
+    | `webhooks` | webhook delivery, dispatch, signing | deliveries stopped post-migration |
+    | `data-export` | exports, reports, CSV/downloads | CSV truncation |
+    | `auth` | login, SSO, sessions, IdP | SSO loop |
+    | `frontend` | UI, theming, client-side state | dark-mode reset |
+    | `api` | REST/GraphQL endpoints, request/response errors, rate limits, API keys & tokens, SDKs, versioning | (headroom) |
+    | `infrastructure` | deploys, region routing, scaling, uptime/outages, databases, background jobs & queues, performance | (headroom) |
+    | `notifications` | email, SMS, push, in-app alerts, digests, notification preferences/delivery | (headroom) |
+
+    All 8 created workspace-level and verified present with exact names (2026-06-09); flat labels, not an exclusive group. The three headroom labels are deliberate: they prove the classifier *discriminates* rather than 1:1 pattern-matching, and cover off-script escalations. **Disambiguation** (the boundary that matters, since all three involve "sending/receiving" — scope by direction + audience): `api` = inbound requests the customer calls; `webhooks` = outbound machine-to-machine events; `notifications` = outbound human-facing messages. `security` is intentionally excluded — leaked credentials are the *masking* lesson (§4), not an issue category, and a `security` label would blur the two.
 - **End state:** `maskTicket()` (§4) rewrites the body before it crosses; the issue carries masked text + non-PII metadata (`plan_tier`, `severity`) + the ticket UUID; the Linear token is exchanged per-request with scope **`issues:create`** (a *sibling* of `write`, not a subset — creation is untouched by the policy cap).
 - **Output (v1):** `{ ticketId, issueId, identifier, url }`. **End state adds** `{ maskedText, detectedEntities }` — honest contract evolution, introduced with the masking chapter. `detectedEntities` carries **types + placeholders only, never raw values** (returning captured PII up the chain would defeat the lesson).
 
@@ -108,7 +124,7 @@ export interface MaskResult {
 export function maskTicket(text: string): Promise<MaskResult>;
 ```
 
-- **Implementation:** ai-sdk `generateObject` + `@ai-sdk/anthropic` with a zod schema matching `MaskResult`. Haiku-class model; exact model id verified at build time, not hard-coded from memory.
+- **Implementation:** ai-sdk `generateObject` + `@ai-sdk/anthropic` with a zod schema matching `MaskResult`. Haiku-class model; exact model id verified at build time, not hard-coded from memory. The same call also returns `labels` (see §3.2) — one structured-output pass does masking + classification.
 - **Key:** the Anthropic API key is **born vaulted** — it never appears in `.env`; the tool obtains it per-request via token exchange against the vault resource. This is the deliberate contrast with Linear in the very same tool: *same SDK call, vault returns the static secret, OAuth returns a scoped token.*
 - **Privacy invariant:** raw PII exists only inside the function.
 
