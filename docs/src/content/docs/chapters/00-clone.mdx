@@ -1,0 +1,123 @@
+---
+title: "Chapter 0: Clone the insecure v1"
+description: Get the support-escalation MCP server running, drive it with your coding agent, and see exactly how it leaks.
+---
+
+import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+Before we secure anything, we need something to secure. This chapter gets the server running, connects your coding agent to it, and walks you through using it the way a support engineer would. By the end you'll have filed a real Linear issue, and you'll have seen the three leaks we spend the rest of the workshop closing.
+
+No Keycard yet. That's the point. We start from the world most MCP servers actually ship in.
+
+## Set up the server
+
+You already cloned the repo in the [prerequisites](/prerequisites/). Everything for this chapter lives in `0_mcp-server/`.
+
+<Steps>
+
+1. Install dependencies:
+
+   ```sh
+   cd 0_mcp-server
+   npm install
+   ```
+
+2. Copy the example environment file and open it:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+   You'll see a shared `LINEAR_API_KEY` and a `LINEAR_TEAM_ID`. The instructor will give you both. Paste them in. Read the comment above the key while you're there: it spells out, in advance, the three things wrong with shipping access this way. We'll feel each of them firsthand in a few minutes.
+
+3. Start the server:
+
+   ```sh
+   npm run dev
+   ```
+
+   It comes up on `http://localhost:8000/mcp`. Leave it running.
+
+</Steps>
+
+<Aside type="note" title="The key is real, and so is the workspace">
+That Linear key talks to a shared workshop workspace. Anything you escalate actually shows up there. The customer data in the tickets is fake (you'll spot the `.example` emails and test card numbers), but treat the *flow* as real, because the leaks are.
+</Aside>
+
+## Connect your coding agent
+
+The server speaks MCP over HTTP. Point your agent at the endpoint.
+
+<Tabs syncKey="agent">
+<TabItem label="Claude Code">
+
+```sh
+claude mcp add --transport http support-escalation http://localhost:8000/mcp
+```
+
+</TabItem>
+<TabItem label="Claude Desktop">
+
+Claude Desktop only launches stdio servers, so bridge to the HTTP endpoint with `mcp-remote`. Add this to `claude_desktop_config.json`, then fully quit and reopen the app:
+
+```json
+{
+  "mcpServers": {
+    "support-escalation": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:8000/mcp"]
+    }
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Codex">
+
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.support-escalation]
+url = "http://localhost:8000/mcp"
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="caution" title="Notice what you didn't do">
+You connected without signing in, without a token, without anything. The server didn't ask who you are, because it has no way to. That's the first leak, and it's already in play.
+</Aside>
+
+## Use it like a support engineer
+
+Now drive it. Ask your agent to look at the queue and escalate the worst ticket.
+
+<AgentPrompt>
+Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering.
+</AgentPrompt>
+
+Your agent calls `get_support_tickets`, reads five tickets, picks the critical double-charge one, and calls `escalate_ticket`. A new issue appears in the shared Linear workspace. Open the link it gives you.
+
+## Now look at what leaked
+
+Three things just went wrong. None of them stopped the tool from working, which is exactly why they're easy to ship and easy to miss.
+
+**The endpoint is wide open.** Anyone who can reach `localhost:8000` can call every tool. There's no bearer token, no sign-in, no notion of identity. In production this is an MCP server on the internet that anyone can drive.
+
+**One shared key does everything, as nobody in particular.** Every escalation in this room is created by the same Linear key. Linear stamps the issue as that key's owner, not as you, so the audit trail can't tell which of thirty people filed it. And the key is full-access: `escalate_ticket` only needs to create one issue, but it runs with the power to read, edit, and delete anything in the workspace.
+
+**The customer's PII crossed the boundary in the clear.** Look at the issue body. The ticket was copied in verbatim, so a customer's SSN and card number are now sitting in engineering's tracker, which is supposed to never hold them. Nothing masked it, because nothing in this version knows it should.
+
+<Aside type="tip" title="Clean up after yourself">
+Ask your agent to `delete_issue` the one you just filed (it'll need the issue ID from the escalate response). That trashes it in the shared workspace, and it quietly demonstrates the second leak again: the same god key that created the issue can also delete it.
+</Aside>
+
+## Where we go from here
+
+Each of the next chapters closes one of these gaps, in order, changing one thing at a time so you always know which fix did what. We'll put real authentication in front of `/mcp`, give every call a verifiable identity, move every secret into a vault, swap the shared key for per-user delegated access to Linear, mask the PII with an LLM, and finally write a policy that refuses to let `delete_issue` overreach.
+
+<Checkpoint>
+Your agent is connected to the server, `get_support_tickets` returns the five tickets, and you've filed (and ideally trashed) a Linear issue in the shared workspace. You can point to all three leaks in the issue you created.
+</Checkpoint>

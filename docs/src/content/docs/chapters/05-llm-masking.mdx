@@ -1,0 +1,12 @@
+---
+title: "Chapter 5: Mask PII with an LLM"
+description: Run each escalation through an LLM that strips the customer's PII and classifies the issue before it reaches Linear.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+
+The content leak closes here. You'll add an Anthropic-backed step (`pii.ts`) that rewrites the ticket body before `escalate_ticket` posts it, replacing names, emails, SSNs, and card numbers with placeholders. The same call also assigns Linear labels, because classifying the issue is genuine judgment, the kind of thing a model is actually good at.
+
+The Anthropic key is **born vaulted**: it never appears in `.env`. The tool gets it the same way it gets everything else now, through token exchange. Linear is still the shared god key for one more chapter, so we only change one thing at a time.

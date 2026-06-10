@@ -1,0 +1,12 @@
+---
+title: "Chapter 7: Block overreach with policy"
+description: Write a Keycard policy that caps what the server can ask for, and watch it deny an over-reaching delete live.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+
+Delegation got the server asking for the right scopes. Policy makes sure it *can't* ask for more. You'll write a scope-cap policy in Keycard that permits the Linear exchange only when the requested scopes stay within an allowlist (`issues:create` and the OIDC basics).
+
+Then you point `delete_issue` at it. The delete needs `write`, which is outside the cap, so the exchange is denied and the audit log shows exactly why. The tool fails closed, on purpose, in front of the room.

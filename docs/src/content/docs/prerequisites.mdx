@@ -1,0 +1,32 @@
+---
+title: Prerequisites
+description: What to install and have ready before the workshop starts.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Get these sorted **before** you arrive, so we spend the session building instead of installing.
+
+## On your laptop
+
+- **Node.js** (LTS) and **npm**. Check with `node -v` and `npm -v`.
+- A **local coding agent**: Claude Code, Claude Desktop, Cursor, or Codex.
+- **git**.
+
+## Accounts and access
+
+- A **GitHub account**. This is your identity for Keycard's social login, so make sure you can sign in.
+- The **Slack workspace** invite (our comms channel during the workshop). Accept it ahead of time.
+
+## Get the repo
+
+```sh
+git clone https://github.com/keycardai/keycard-workshop
+cd keycard-workshop
+```
+
+Inside, you'll find numbered checkpoint folders: `0_mcp-server/`, then one per checkpoint as the workshop progresses. You build in your own copy, and each folder is the finished state of that checkpoint. If you fall behind or break something, you can drop into the next folder and keep going.
+
+<Aside type="note">
+You'll spend most of the workshop in `0_mcp-server/`, evolving it. The other folders are there as a safety net, not a place to edit. See [Checkpoints](/reference/checkpoints/) for how to use them.
+</Aside>

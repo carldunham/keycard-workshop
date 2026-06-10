@@ -1,0 +1,12 @@
+---
+title: "Chapter 6: Delegate access to Linear"
+description: Replace the shared god key with per-user, least-privilege access to Linear through token exchange.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+
+The big one. You'll stand up your own Linear OAuth app, register it in Keycard, and rewrite `linear.ts` so it exchanges the user's token for a scoped Linear credential per request, asking only for `issues:create`. Then you **delete the shared key from `.env`**.
+
+Now escalations are attributed to the person who triggered them, scoped to the one thing the tool needs. Two leaks (the god key and the missing delegation) close together, and `.env` gets noticeably emptier.

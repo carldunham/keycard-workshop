@@ -1,0 +1,12 @@
+---
+title: "Chapter 2: Protect the endpoint"
+description: Put Keycard bearer-token authentication in front of /mcp so anonymous calls get rejected.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+
+This is where the first leak closes. You'll add Keycard's `mcpAuthMetadataRouter` and `requireBearerAuth` to the server, so `/mcp` now demands a valid token and advertises how to get one.
+
+The test for "done": the anonymous `curl` that worked in Chapter 0 comes back `401`. Your agent can't reach the tools anymore either, which is exactly the problem the next chapter solves.

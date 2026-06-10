@@ -1,0 +1,12 @@
+---
+title: "Chapter 4: Read from a real datastore"
+description: Move tickets out of a local file and into Supabase, with the database credential brokered by Keycard's vault.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+
+The tickets have been a local JSON file. Now they come from Supabase, and the database credential never touches your code or `.env`. You'll add Supabase as a vault resource in Keycard, then rewrite `tickets.ts` to fetch through `supabase-js`, getting the credential per request via token exchange.
+
+This is the first time you see the pattern that carries the rest of the workshop: the user's token in, a scoped credential for one specific resource out.
