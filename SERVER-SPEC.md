@@ -45,7 +45,7 @@ The repo holds two independent projects as siblings — the server attendees clo
 keycard-workshop/
 ├── SERVER-SPEC.md  WORKSHOP-*.md   # spec + gitignored internal planning docs
 ├── docs/                           # Astro Starlight attendee site (own package.json)
-└── server/                         # ← the MCP server (attendees clone and `cd` here)
+└── mcp-server/                     # ← the MCP server (attendees clone and `cd` here)
     ├── package.json  tsconfig.json  README.md  .env.example
     ├── data/tickets.json           # 5 fake tickets, fixed UUIDs; contact PII structured, over-shared PII in body
     └── src/

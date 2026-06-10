@@ -42,22 +42,7 @@ app.post("/mcp", async (req, res) => {
   }
 });
 
-// Without sessions there is no server-initiated SSE stream (GET) and no
-// session to terminate (DELETE), so both are explicitly not supported.
-function methodNotAllowed(_req: express.Request, res: express.Response): void {
-  res.status(405).set("Allow", "POST").json({
-    jsonrpc: "2.0",
-    error: { code: -32000, message: "Method not allowed." },
-    id: null,
-  });
-}
-
-app.get("/mcp", methodNotAllowed);
-app.delete("/mcp", methodNotAllowed);
-
 const port = Number(process.env.PORT || 8000);
-// Bind to localhost only: "insecure" in this workshop means unauthenticated,
-// not reachable by everyone on the conference wifi.
-app.listen(port, "127.0.0.1", () => {
+app.listen(port, () => {
   console.log(`Support escalation MCP server running at http://localhost:${port}/mcp`);
 });

@@ -2,7 +2,7 @@
  * A minimal Linear client: two GraphQL mutations over plain fetch.
  *
  * Credential acquisition is deliberately isolated at the top of each
- * function — right now it's a shared, over-permissioned personal API key
+ * function. Right now it's a shared, over-permissioned personal API key
  * pulled from .env. Later in the workshop we swap *only* that part for a
  * per-user, least-privilege token from Keycard; the GraphQL calls below
  * don't change.

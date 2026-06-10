@@ -12,7 +12,7 @@ export function registerDeleteIssue(server: McpServer): void {
         "Move a Linear issue to the trash. Use this to withdraw an escalation that was " +
         "created by mistake or is no longer needed.",
       inputSchema: {
-        issueId: z.string().uuid().describe("Linear issue ID, as returned by escalate_ticket"),
+        issueId: z.string().describe("Linear issue ID, as returned by escalate_ticket"),
       },
       outputSchema: {
         success: z.boolean(),
