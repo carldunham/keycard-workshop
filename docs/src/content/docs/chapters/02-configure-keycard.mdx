@@ -12,12 +12,16 @@ Now we set up the control plane in the [Keycard console](https://console.keycard
 
 ## What you'll do
 
-- **Sign in** with GitHub social login. Tour your **default zone**: Providers, Applications, Resources, and the Audit log. We'll explain the prepopulated Keycard CLI app and the platform-injected resources so nothing looks mysterious.
+- **Sign in** (Keycard social login, or a per-person GitHub/Google OAuth app). Tour your **default zone**: Providers, Applications, Resources, and the Audit log. We'll explain the prepopulated Keycard CLI app and the platform-injected resources so nothing looks mysterious.
 - **Register the MCP server resource**. Its identifier is the **full URL including `/mcp`**; credential provider is **Zone Provider**.
-- **Register the datastore resource** (Snowflake).
-- **Register the LLM resource**: the Anthropic key, brokered through **vault**.
-- **Add the Linear API resource** from the catalog (Explore Resources → Linear). This auto-provisions a Linear OAuth provider.
+- **Register the datastore resource** (Supabase): an OAuth resource (wildcard redirect URI), or a **Vault** resource holding the connection string.
+- **Register the LLM resource** (Anthropic): a **Vault** resource holding your provided API key, mapped to `ANTHROPIC_API_KEY`.
+- **Add the Linear API resource**: create **your own** Linear OAuth app first (Settings → API → Applications), then add it via Explore Resources → Linear with your client ID/secret. This provisions the Linear OAuth provider.
 - **Create the application**. Dependencies are all four resources; it **provides** only the MCP server.
+
+<Aside type="note" title="Vault vs WIF">
+Anthropic (and Supabase, if you use the connection string) are brokered through **vault**: Keycard hands your code the stored secret. The production-grade alternative is **WIF**, where the provider trusts Keycard and accepts short-lived scoped tokens with no static secret. We use vault here because WIF trusts a per-zone issuer, and a 30-person room is 30 issuers. We'll come back to this.
+</Aside>
 
 <Checkpoint>
 Your zone has four resources and one application. The application's dependencies and "provides" are set correctly.

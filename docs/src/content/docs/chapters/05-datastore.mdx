@@ -1,0 +1,21 @@
+---
+title: Read the datastore
+description: Connect to Supabase through Keycard and read the fake PII. Your first downstream resource.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+The first resource your server reaches for. How it connects depends on how the Supabase resource is set up.
+
+## What you'll do
+
+- Connect to **Supabase** through Keycard. If the resource is **OAuth**, this is your first **token exchange** (subject is the caller's bearer, `resource` passed explicitly, read scope), and it needs the real user token connecting your agent just produced. If the resource is a **vault connection string**, Keycard hands your code the string directly.
+- Wire `read_customer_records` to query the fake-PII table.
+- Verify in the audit log.
+
+<Checkpoint>
+`read_customer_records` returns the fake records, and the audit log shows the Supabase credential being issued.
+</Checkpoint>

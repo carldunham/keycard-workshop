@@ -1,0 +1,211 @@
+# Workshop MCP Server: Spec
+
+> The PoC for the AIE:WF 2026 Keycard workshop: a **support-escalation** MCP server that attendees receive **working but deliberately insecure**, then secure with Keycard over 1–2 hours. This spec describes the v1 scaffold (built first, on `main`), the end state, and how each chapter moves one variable from insecure → governed.
+>
+> Companion docs: `WORKSHOP-CONTENT.md` (master outline), `WORKSHOP-BUILD-PLAN.md` (internal build plan) — both gitignored; `docs/` (attendee site, written after the PoC works).
+> Status: **v1 scaffold approved and built.** This spec tracks the build.
+
+---
+
+## 1. Scenario: support → engineering escalation across a PII boundary
+
+A SaaS company's support desk. Customers pour PII into free-text ticket bodies (contact details, the occasional over-shared SSN, card number, or pasted password). A support engineer uses their coding agent + this MCP server to:
+
+1. **Read** the support ticket queue.
+2. **Escalate** a ticket to engineering as a Linear issue.
+3. **Delete** an escalation that engineering doesn't need.
+
+The compliance boundary: support's ticket system is *allowed* to hold PII; engineering's issue tracker is *not*. Escalations must cross that boundary carrying the technical problem and a **ticket UUID** — engineering never needs the customer's identity, and anyone who legitimately does can follow the UUID back into the support system.
+
+**Why this scenario:** the PII genuinely belongs in the source and genuinely must not reach the destination, so LLM masking is purposeful rather than decorative; "delete to clean up" is a believable agent over-reach for the policy chapter; and the whole thing needs zero backstory.
+
+---
+
+## 2. The v1 scaffold: everything works, nothing is governed
+
+Attendees clone a **fully working** server (Express 5 + Streamable HTTP, stateless, official `@modelcontextprotocol/sdk` idioms) and use it from their coding agent in the first ten minutes. It has **three leaks by design**:
+
+| Leak | Where it lives | The fix (chapter) |
+|---|---|---|
+| **Open server** — `/mcp` is unauthenticated; anyone on the network can call every tool | `src/server.ts` | Bearer auth via Keycard (Ch.2) |
+| **Shared god credential** — a full-access *personal* Linear API key in plain text in `.env` on every laptop. Grants far more than any call needs (escalate only needs `issues:create`); Linear attributes every action to the lone key owner, so it can't tell which agent did what; the secret never rotates | `.env` → `src/linear.ts` | Per-user, per-call credentials via token exchange + vault (Ch.4–6); scope-cap policy (Ch.7) |
+| **Raw content** — escalation copies the ticket verbatim into Linear, PII and all | `src/tools/escalate-ticket.ts` | LLM masking before the boundary (Ch.5) |
+
+**The delegation through-line.** The shared key has no concept of *who*. Linear attributes every issue to the one human who minted the key, so with 30 agents pointed at it the activity log is a single indistinguishable identity: you can't tell who escalated what, can't audit one attendee, can't revoke one without cutting off all 30. This is the workshop's spine, fixed in two layers. **Ch.3** (agent login): token exchange carries each caller's bearer as the subject token, so Keycard's audit log attributes every tool call to the real attendee, unconditionally, whatever the downstream credential is. **Ch.6** (Linear OAuth, `actor=app` + `createAsUser`): that identity is surfaced into Linear's own UI as "Operator (via App)." Scoping the key can't touch this; only delegation can.
+
+Plus the governance gap: even after the leaks are fixed, nothing *limits* what the agent can request — the **scope-cap policy** (Ch.7) closes that.
+
+The credential arc, in one line: **N shared god keys → 1 app-identity credential per user action → zero secrets (WIF, deployed demo).**
+
+### Repo layout
+
+The repo holds two independent projects as siblings — the server attendees clone and build, and the docs site (deployed separately, the attendee-facing guide). They never share a `package.json` or `node_modules`.
+
+```
+keycard-workshop/
+├── SERVER-SPEC.md  WORKSHOP-*.md   # spec + gitignored internal planning docs
+├── docs/                           # Astro Starlight attendee site (own package.json)
+└── server/                         # ← the MCP server (attendees clone and `cd` here)
+    ├── package.json  tsconfig.json  README.md  .env.example
+    ├── data/tickets.json           # 5 fake tickets, fixed UUIDs; contact PII structured, over-shared PII in body
+    └── src/
+        ├── server.ts               # Express 5 + stateless Streamable HTTP; /mcp unauthenticated
+        ├── tickets.ts              # local JSON datastore module (Ch.4 swaps internals → Supabase)
+        ├── linear.ts               # plain-fetch GraphQL: createIssue, trashIssue; god key from .env
+        └── tools/
+            ├── index.ts            # registerTools → 3 registrars
+            ├── get-tickets.ts      # get_support_tickets
+            ├── escalate-ticket.ts  # escalate_ticket (posts RAW in v1)
+            └── delete-issue.ts     # delete_issue (trash)
+```
+
+- `.env` (v1): `PORT=8000`, `LINEAR_API_KEY` (shared workshop key; the comment block explains exactly why it's wrong), `LINEAR_TEAM_ID` (required, provided with the key; clear failure if missing).
+- No Keycard dependencies, no `keycard.toml`, no health endpoint, no session map. The code is the teaching material: as simple and readable as possible.
+- Fake data rules: fictional names, `.example`/`.test` emails, `555-01xx` phones, `900-xx-xxxx` SSNs, gateway test cards. Nothing resembles a real person.
+
+### Credential-acquisition seam
+
+`src/linear.ts` isolates credential acquisition at the top of each function (today: `requireEnv("LINEAR_API_KEY")`). The Ch.6 migration swaps **only that part** for a Keycard token exchange; the GraphQL calls don't change. `src/tickets.ts` is the same seam for the datastore (Ch.4: local JSON → Supabase client built with a vault-brokered key).
+
+---
+
+## 3. The three tools
+
+Naming rule: **verb + the object the tool acts on (its input)**. Descriptions are written for agents and narrate the escalation story.
+
+### 3.1 `get_support_tickets`
+
+- **Input:** `{ ticketId?: string (uuid) }` — omit to list all, provide to fetch one.
+- **Output:** `{ tickets: Ticket[] }` — raw tickets, PII intact (the agent is *inside* the support boundary; masking happens at the crossing, not the read).
+- **v1:** reads `data/tickets.json`. **End state (Ch.4):** reads Supabase via `supabase-js`, with the service role key obtained **per-request** through token exchange against a vault resource (Supabase OAuth is Management-API-only and cannot read rows, so the datastore credential is necessarily a static secret → vault).
+
+### 3.2 `escalate_ticket`
+
+- **Input:** `{ ticketId: string (uuid) }`.
+- **v1 behavior (the leak):** title `[Escalation] <subject>`; body = ticket body **verbatim** + customer contact fields + ticket UUID; posted with the shared god key.
+- **End state:** `maskTicket()` (§4) rewrites the body before it crosses; the issue carries masked text + non-PII metadata (`plan_tier`, `severity`) + the ticket UUID; the Linear token is exchanged per-request with scope **`issues:create`** (a *sibling* of `write`, not a subset — creation is untouched by the policy cap).
+- **Output (v1):** `{ ticketId, issueId, identifier, url }`. **End state adds** `{ maskedText, detectedEntities }` — honest contract evolution, introduced with the masking chapter. `detectedEntities` carries **types + placeholders only, never raw values** (returning captured PII up the chain would defeat the lesson).
+
+### 3.3 `delete_issue`
+
+- **Input:** `{ issueId: string }` (as returned by `escalate_ticket`).
+- **Behavior:** `issueDelete` — a **trash** (recoverable, 30-day grace; Linear's normal delete). Permanent delete requires `admin`, which an `actor=app` agent **cannot hold** (mutually exclusive in Linear) — least-privilege enforced by Linear itself, the first of two layers.
+- **v1:** succeeds via the god key. **End state (Ch.7):** the exchange requests `write` → **denied by the scope-cap policy**; the tool surfaces a clear "blocked by policy" error and no Linear call is made.
+- **Output:** `{ success, issueId }` (end state: structured policy-denied error).
+
+---
+
+## 4. PII masking (`src/pii.ts`, Ch.5)
+
+```ts
+export type EntityType = "NAME" | "EMAIL" | "PHONE" | "SSN" | "ADDRESS" | "CREDIT_CARD" | "CREDENTIAL";
+
+export interface MaskResult {
+  maskedText: string;                                            // PII → [TYPE] placeholders
+  detectedEntities: { type: EntityType; placeholder: string }[]; // types only, never raw values
+}
+
+export function maskTicket(text: string): Promise<MaskResult>;
+```
+
+- **Implementation:** ai-sdk `generateObject` + `@ai-sdk/anthropic` with a zod schema matching `MaskResult`. Haiku-class model; exact model id verified at build time, not hard-coded from memory.
+- **Key:** the Anthropic API key is **born vaulted** — it never appears in `.env`; the tool obtains it per-request via token exchange against the vault resource. This is the deliberate contrast with Linear in the very same tool: *same SDK call, vault returns the static secret, OAuth returns a scoped token.*
+- **Privacy invariant:** raw PII exists only inside the function.
+
+---
+
+## 5. Credentials: per-request token exchange for everything
+
+All downstream credentials are obtained **per-request** with `TokenExchangeClient` (`@keycardai/oauth`), subject token = the caller's bearer, **explicit `resource`** on every exchange (STS audience resolution is exact-string and fragile without it):
+
+| Resource | Provider type | What the exchange returns | Scope |
+|---|---|---|---|
+| Supabase service role key | `keycard-vault` | the static secret | — |
+| Anthropic API key | `keycard-vault` | the static secret | — |
+| Linear | OAuth provider (per-attendee app) | a scoped, delegated access token | `issues:create` (escalate) / `write` (delete — denied) |
+
+Why `TokenExchangeClient` and not `AuthProvider.exchangeTokens`: the latter has no `scope` parameter, and per-tool least-privilege scopes are the point of Ch.6–7.
+
+This gives a complete per-user delegation chain in the audit log: who signed in, which tool ran, which resource was exchanged for, with which scopes, allowed or denied.
+
+**Local dev:** the app's `client_id`/`client_secret` (console → Application Credentials) live in `.env`. No Keycard CLI prereq, no `keycard.toml`. **Production story: WIF** — a deployed, finished variant with **zero secrets** is a separate instructor-demo deliverable, shown with an explanation of why local dev still carries one secret pair and production carries none.
+
+---
+
+## 6. Identity & `actor=app`
+
+Two independent identity layers, taught together in the Linear chapter:
+
+- **Keycard delegation:** *on whose behalf* — subject token = the user's bearer; audit reads "agent acted on behalf of {attendee}".
+- **Linear attribution:** *how Linear stamps authorship* — `actor=app` (Linear's recommended pattern for agents) attributes issues to the app's bot identity; `createAsUser` renders "Operator (via App)". `createAsUser` is the **operator's** name, never the customer's (that's masked PII).
+
+`actor=app` is baked into the token at authorization time → it's a **provider setting**: Keycard OAuth provider → Advanced Options → Authorization URL = `https://linear.app/oauth/authorize?actor=app`. Leave "Pass Resource Identifier during authorization" off (Linear ignores RFC 8707).
+
+**Build-time verifications carried:** (a) Keycard merges its appended OAuth params into the existing query string rather than emitting a double-`?` URL — read the actual redirect at consent time; **fallback `actor=user`** (loses only the attribution rendering; scopes and policy unchanged). (b) `issues:create` alone actually creates an issue.
+
+---
+
+## 7. Policy: scope-cap permit on Linear (Ch.7)
+
+Cedar gates **credential issuance**, not GraphQL mutations — the lever is the requested scope. Instead of forbidding `write` (blocklist), the workshop teaches the stronger pattern: a **cap** — permit Linear exchanges only when every requested scope is in the allowlist.
+
+```cedar
+@id("linear-scope-cap")
+permit (principal, action, resource)
+when {
+  resource has identifier &&
+  resource.identifier == "<LINEAR_RESOURCE_IDENTIFIER>" &&
+  context has scopes &&
+  ["read", "issues:create",
+   "openid", "email", "profile", "offline_access"].containsAll(context.scopes)
+};
+```
+
+- The allowlist **must include the OIDC base scopes** (`openid email profile offline_access`) — they ride along on every exchange; omitting them denies everything (known gotcha).
+- Pinned to the Linear resource identifier so the cap can't accidentally gate other resources.
+- `escalate_ticket` requests `issues:create` ⊆ cap → allowed. `delete_issue` requests `write` ⊄ cap → **denied**, visible in the audit log with the policy reason.
+- **Verify at build:** the zone's existing policy set (a cap-style permit only works as a cap if no broader permit also matches), exact `context.scopes` claim shape against the live resource, and current schema version. Hand-author against a working policy and paste into the Console; the Console tester can't set `on_behalf`.
+
+**The layered-least-privilege lesson:** Linear's own model bars agents from `admin` (no permanent deletes, ever); the Cedar cap bars anything beyond what the app demonstrably needs; and anything finer than scope grain (e.g. "don't post unmasked PII") must be code — which is exactly why masking is code, not policy.
+
+---
+
+## 8. Workshop arc (locked)
+
+| Ch | Title | What changes | Where |
+|---|---|---|---|
+| 0 | Clone the insecure v1 | Attendee connects their agent to `http://localhost:8000/mcp`, lists tickets, escalates one — raw PII lands in the shared Linear workspace via the shared key through an unauthenticated endpoint. The oh-no moment. | — (clone + `.env`) |
+| 1 | Keycard signup + console | Sign up (GitHub social login), create the MCP resource (`http://localhost:8000/mcp`, Zone Provider) + the application. Console only. | console |
+| 2 | Protect `/mcp` | `mcpAuthMetadataRouter` + `requireBearerAuth({ issuers, audiences, requiredScopes })` from `@keycardai/mcp`. Anonymous curl now 401s. | `src/server.ts` |
+| 3 | Agent login | Reconnect the agent — now via OAuth through the zone (GitHub). Install via Keycard's **"Add to Coding Agent."** Identity appears in the audit log. | agent config |
+| 4 | Datastore | Supabase vault resource; `tickets.ts` internals → `supabase-js` with the per-request vault exchange. | `src/tickets.ts`, `src/keycard.ts` |
+| 5 | LLM masking | Anthropic vault resource; `pii.ts`; escalate masks before posting. **Still the god key for Linear** — one variable per chapter. | `src/pii.ts`, `src/tools/escalate-ticket.ts` |
+| 6 | Linear OAuth | Own Linear OAuth app per attendee; provider + resource in console; `linear.ts` credential seam → token exchange (`issues:create` / `write`). **Delete the shared key from `.env`.** | `src/linear.ts`, console |
+| 7 | Policy | Scope-cap permit (§7). Escalate still works; delete is denied; both visible in audit. | console (Cedar) |
+| 8 | Walkthrough | Full run; near-empty `.env` (client creds only); audit log review; WIF deployed demo + "zero secrets in production" story. | — |
+
+(The `docs/` site numbers these 01–09; bodies are written after the PoC works.)
+
+Standard local port **8000** — every attendee's `http://localhost:8000/mcp` matches their registered resource URI exactly (STS does exact-string matching; full path including `/mcp`).
+
+---
+
+## 9. Console setup needed from Kim
+
+1. **Shared demo Linear workspace:** **full-access** personal API key + team ID (ready now) — for v1 verification and the workshop `.env` handout. Full access is deliberate: attendees never create keys (their only least-privilege path is OAuth in Ch.6), so the v1 key is the unrebuttable "god key" the whole arc dismantles.
+2. **Zone/org** to target for the PoC end-state build.
+3. **Supabase:** project URL + service role key → vault resource. (Seed SQL provided by the build.)
+4. **Anthropic:** API key → vault resource.
+5. **Linear OAuth app** (PoC instance of the per-attendee step): client id/secret, Keycard redirect URI, scopes `read`, `issues:create`, `write` (`write` must be *available* so delete can request it and the policy can deny it; **no `admin`** — incompatible with `actor=app`). Provider Authorization URL = `https://linear.app/oauth/authorize?actor=app`.
+6. **Application:** dependencies = MCP + Supabase + Anthropic + Linear; provides = MCP only; consent `required` (good teaching; confirm at runthrough).
+7. **Cedar policy** (§7) at the Ch.7 build step.
+
+Blocked steps pause and ask; nothing is faked.
+
+---
+
+## 10. Verification
+
+**v1 scaffold:** `npm install` + `typecheck` clean → `npm run dev` on :8000 → Streamable HTTP smoke via curl (`initialize`, `tools/list`, `tools/call get_support_tickets`) → live Linear check with the shared key (`escalate_ticket` posts a raw issue; `delete_issue` trashes it) → Kim's coding agent connected to `http://localhost:8000/mcp` does the Ch.0 flow for real.
+
+**End state:** agent connects through Keycard ("Add to Coding Agent"); read → tickets from Supabase; escalate → **masked** issue in Linear, authored "{operator} (via app)" if `actor=app` lands; delete → **denied by policy**; audit log shows the sign-in, both vault retrievals, the allowed `issues:create` exchange, and the denied `write` exchange with policy reason. Each chapter's checkpoint re-run from a clean clone before tagging its branch.

@@ -1,0 +1,22 @@
+---
+title: Integrate Linear
+description: Post the masked data to Linear with a write-scoped credential, and wire the delete tool that policy will block next.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="Draft">Outline only. Full steps land after the PoC build.</Aside>
+
+The payoff. You've read the data and masked it; now write it somewhere real, using a credential scoped to exactly that and nothing more.
+
+## What you'll do
+
+- Complete the **Linear OAuth consent** (you authorize **your own** Linear OAuth app against your Linear account, so your identity runs through).
+- In `create_linear_issue`, **token-exchange** the caller's token for a Linear credential with a **write scope**, and post the masked issue.
+- Wire `delete_linear_issue` to request an **overpermissioned scope** (the one policy denies in the next chapter).
+- Verify in the audit log and in Linear.
+
+<Checkpoint>
+A new Linear issue appears in your workspace with all PII masked, and the token exchange for the write scope shows in the audit log.
+</Checkpoint>
