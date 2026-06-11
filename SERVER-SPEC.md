@@ -39,28 +39,35 @@ The credential arc, in one line: **N shared god keys → 1 app-identity credenti
 
 ### Repo layout
 
-The repo holds two independent projects as siblings — the server attendees clone and build, and the docs site (deployed separately, the attendee-facing guide). They never share a `package.json` or `node_modules`.
+The repo holds two independent projects as siblings: the MCP server and the docs site (deployed separately, the attendee-facing guide). They never share a `package.json` or `node_modules`. The server ships as **numbered checkpoint folders** generated from git tags. Attendees work in the first one (`0_mcp-server/`) and evolve it through the chapters; the later folders are read-only catch-up references.
 
 ```
 keycard-workshop/
-├── SERVER-SPEC.md  WORKSHOP-*.md   # spec + gitignored internal planning docs
-├── docs/                           # Astro Starlight attendee site (own package.json)
-└── mcp-server/                     # ← the MCP server (attendees clone and `cd` here)
-    ├── package.json  tsconfig.json  README.md  .env.example
-    ├── data/tickets.json           # 5 fake tickets, fixed UUIDs; contact PII structured, over-shared PII in body
-    └── src/
-        ├── server.ts               # Express 5 + stateless Streamable HTTP; /mcp unauthenticated
-        ├── tickets.ts              # local JSON datastore module (Ch.4 swaps internals → Supabase)
-        ├── linear.ts               # plain-fetch GraphQL: createIssue, trashIssue; god key from .env
-        └── tools/
-            ├── index.ts            # registerTools → 3 registrars
-            ├── get-tickets.ts      # get_support_tickets
-            ├── escalate-ticket.ts  # escalate_ticket (posts RAW in v1)
-            └── delete-issue.ts     # delete_issue (trash)
+├── SERVER-SPEC.md  WORKSHOP-*.md       # spec + gitignored internal planning docs
+├── checkpoints.tsv                     # <cp-tag> → <delivery-folder> manifest
+├── scripts/regenerate-checkpoints.sh   # rebuilds the numbered folders from cp-* tags
+├── docs/                               # Astro Starlight attendee site (own package.json)
+├── mcp-server/                         # AUTHORING WORKBENCH — the app evolves here, one
+│   │                                   #   clean commit + cp-* tag per checkpoint. NOT
+│   │                                   #   attendee-facing; numbered folders are generated from it.
+│   ├── package.json  tsconfig.json  README.md  .env.example
+│   ├── data/tickets.json               # 5 fake tickets, fixed UUIDs; contact PII structured, over-shared PII in body
+│   └── src/
+│       ├── server.ts                   # Express 5 + stateless Streamable HTTP; /mcp unauth in v1, Keycard-protected from cp-1
+│       ├── tickets.ts                  # local JSON datastore module (Ch.4 swaps internals → Supabase)
+│       ├── linear.ts                   # plain-fetch GraphQL: createIssue, trashIssue; god key from .env
+│       └── tools/
+│           ├── index.ts                # registerTools → 3 registrars
+│           ├── get-tickets.ts          # get_support_tickets
+│           ├── escalate-ticket.ts      # escalate_ticket (posts RAW in v1)
+│           └── delete-issue.ts         # delete_issue (trash)
+└── 0_mcp-server/ 1_keycard-protected/ …  # generated delivery folders (git archive of mcp-server/ at each cp-* tag).
+                                          #   ← ATTENDEES clone the repo and work in 0_mcp-server/.
 ```
 
-- `.env` (v1): `PORT=8000`, `LINEAR_API_KEY` (shared workshop key; the comment block explains exactly why it's wrong), `LINEAR_TEAM_ID` (required, provided with the key; clear failure if missing).
-- No Keycard dependencies, no `keycard.toml`, no health endpoint, no session map. The code is the teaching material: as simple and readable as possible.
+- **Attendee working directory:** `0_mcp-server/`. They `cd` in at Chapter 0 and evolve that one copy for the whole workshop. The other numbered folders (`1_keycard-protected/`, …) are the finished state of each checkpoint, used read-only as a safety net: if you fall behind or break something, drop into the next folder (bringing your `.env`) and keep going. `mcp-server/` is the **authoring workbench** only and is not something attendees touch. (At release, the workbench may be dropped for a numbered-folders-only clone; the tags persist.)
+- `.env` (v1): `PORT=8000`, `LINEAR_API_KEY` (shared workshop key; the comment block explains exactly why it's wrong), `LINEAR_TEAM_ID` (required, provided with the key; clear failure if missing). Ch.2 adds `KEYCARD_URL` + `MCP_RESOURCE_URL`.
+- v1 has no Keycard dependencies; Chapter 2 adds `@keycardai/mcp`. No `keycard.toml` at any point (the workshop uses `.env`), no health endpoint, no session map. The code is the teaching material: as simple and readable as possible.
 - Fake data rules: fictional names, `.example`/`.test` emails, `555-01xx` phones, `900-xx-xxxx` SSNs, gateway test cards. Nothing resembles a real person.
 
 ### Credential-acquisition seam
