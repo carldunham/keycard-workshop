@@ -1,0 +1,28 @@
+{
+  "name": "keycard-workshop",
+  "version": "0.1.0",
+  "description": "Support-ticket escalation MCP server — the deliberately insecure starting point for the Keycard workshop",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "build": "tsc",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@keycardai/mcp": "^0.5.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "express": "^5.2.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^20.12.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0"
+  }
+}

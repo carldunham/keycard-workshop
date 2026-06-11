@@ -3,3 +3,4 @@
 # tag's mcp-server/ tree into the named folder. Tags live on the authoring
 # branch (mcp-server-init); one commit + one cp-* tag per checkpoint.
 cp-0	0_mcp-server
+cp-1	1_keycard-protected
