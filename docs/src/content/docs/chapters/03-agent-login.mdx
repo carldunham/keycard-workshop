@@ -3,10 +3,140 @@ title: "Chapter 3: Sign in your agent"
 description: Reconnect your coding agent through Keycard so every call carries a real, audited identity.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
 
-<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+At the end of Chapter 2 you locked yourself out on purpose. Your agent still has the server in its config, but every call now comes back `401`, because the endpoint demands a token and your agent doesn't have one. This chapter gets you back in, the right way: your agent signs in through your zone, and from now on every call carries a real identity that Keycard can see.
 
-The endpoint is locked, so now you get back in the front door. You'll reconnect your agent through Keycard, signing in with GitHub through the zone, using the **"Add to Coding Agent"** flow.
+Here's the part that surprises people: **you don't write any code in this chapter, and you don't touch the console either.** The server is already protected and already advertising how to authenticate. Your agent can follow that trail on its own. Your whole job is to let it, by triggering the sign-in and approving it in the browser.
 
-The payoff is in the audit log: calls now show up as *you*, acting through your agent. The server finally knows who's on the other end.
+## Why there's nothing to wire up
+
+Think back to the `401` from Chapter 2. It didn't just say "no." It came with a `WWW-Authenticate` header pointing at your resource metadata, and that metadata points at your zone. A well-behaved MCP client treats that chain as a set of instructions:
+
+<Steps>
+
+1. It calls your endpoint, gets the `401`, and reads the `WWW-Authenticate` header.
+2. It follows that to your protected-resource metadata, which names your zone as the authorization server.
+3. It reads your zone's OAuth metadata, which advertises a **registration endpoint**. The agent registers *itself* as a client on the spot. No client ID to copy, no secret to paste. This is Dynamic Client Registration, and it's why you didn't have to pre-create anything for your agent in Chapter 1.
+4. It opens your browser to sign in with GitHub and approve access (this is the consent you set to *required* in Chapter 1).
+5. Your zone hands back a token scoped to your `/mcp` endpoint, the agent caches it, and the call that just failed succeeds.
+
+</Steps>
+
+All of that is the agent reacting to signposts the server already puts up. That's the entire reason this chapter is configuration, not code.
+
+<Aside type="note" title="This is a localhost server, so there's no console install step">
+If you've seen Keycard's **"Add to Coding Agent"** button, that's for servers published in a catalog or behind a gateway. Yours runs on `localhost`, so there's nothing to publish. You reconnect by pointing your agent at the same `http://localhost:8000/mcp` you used in Chapter 0 (you already did, back then) and letting its built-in OAuth do the discovery above. Same endpoint, but now there's a gate in front of it.
+</Aside>
+
+## Reconnect your agent
+
+Make sure your server is still running (`npm run dev` in `0_mcp-server/`). Then trigger the sign-in for your agent. Pick your tab; the steps differ because each agent exposes the OAuth flow a little differently.
+
+<Tabs syncKey="agent">
+<TabItem label="Claude Code">
+
+Your server is already registered from Chapter 0, so you don't re-add it. You just authenticate it now that it's protected.
+
+<Steps>
+
+1. In Claude Code, run:
+
+   ```
+   /mcp
+   ```
+
+2. You'll see `support-escalation` listed as **needs authentication**. Select it and choose **Authenticate**.
+
+3. Your browser opens to your zone. Sign in with GitHub and approve the access request. When it finishes, Claude Code shows the server as connected and the token is cached for next time.
+
+</Steps>
+
+<Aside type="tip" title="If the browser redirect doesn't land">
+Claude Code listens on a random local port for the OAuth callback. If your browser can't reach it, re-run with a fixed port (`claude --callback-port 8181`) so the redirect target is stable, then try `/mcp` again.
+</Aside>
+
+</TabItem>
+<TabItem label="Claude Desktop">
+
+Claude Desktop reaches your HTTP endpoint through `mcp-remote` (the bridge you set up in Chapter 0). `mcp-remote` is the piece that actually runs the OAuth flow.
+
+<Steps>
+
+1. Fully quit and reopen Claude Desktop. On startup, `mcp-remote` sees the `401`, runs the discovery chain, and opens your browser.
+
+2. Sign in with GitHub and approve access. `mcp-remote` catches the callback, exchanges it for a token, and caches it under `~/.mcp-auth`.
+
+3. The `support-escalation` tools are available again in the app.
+
+</Steps>
+
+<Aside type="note" title="stdio can't prompt you, http can">
+This is exactly why Chapter 0 had you bridge with `mcp-remote` instead of a plain stdio command. A stdio server has no way to say "I need you to log in." The HTTP transport `mcp-remote` speaks does, so when consent expires or the server starts demanding a token, it can open a browser and recover. A bare stdio setup would just fail to start.
+</Aside>
+
+</TabItem>
+<TabItem label="Codex">
+
+Codex connects to your endpoint over HTTP using the entry you added in Chapter 0, and authenticates on demand.
+
+<Steps>
+
+1. Trigger the login:
+
+   ```sh
+   codex mcp login support-escalation
+   ```
+
+2. Your browser opens to your zone. Sign in with GitHub and approve access.
+
+3. Codex stores the token and reconnects. Your tools are back.
+
+</Steps>
+
+<Aside type="note" title="Codex asks for the scope we advertised">
+Remember the `scopes_supported: ["mcp:tools"]` you mounted in Chapter 2? Codex reads it from your metadata and requests exactly that scope during login. That's the advertisement doing its job: a well-behaved client asks for what the server says it offers. You'll see `mcp:tools` show up on the token in the audit log in a moment.
+</Aside>
+
+</TabItem>
+</Tabs>
+
+## Prove it works
+
+With the agent reconnected, drive it the same way you did in Chapter 0.
+
+<AgentPrompt>
+Using the support-escalation tools, list the open support tickets.
+</AgentPrompt>
+
+This time the call goes through with a token attached, and you get the five tickets back. Same tool, same endpoint, but the request is no longer anonymous. Behind that response is a token your zone minted for *you*, scoped to this one resource.
+
+<Aside type="note" title="First time vs. every time after">
+The browser sign-in only interrupts you once. Your zone records your approval as a grant, and the agent caches the token, so later sessions reconnect silently until the grant or token expires. If you've signed into this resource before, you may not see a consent screen at all; your zone honors the grant you already gave.
+</Aside>
+
+## See yourself in the audit log
+
+This is the payoff, and it's worth opening the console to see it directly.
+
+<Steps>
+
+1. Go to [console.keycard.ai](https://console.keycard.ai), open your zone, and click **Audit Log**.
+
+2. Find the most recent **`credentials:issue`** event. Its **Entity** is your **Workshop MCP Server** resource, and its **Actor** is the client your agent registered for itself (you'll see a name like `MCP CLI Proxy` for the `mcp-remote` bridge, or your agent's own registered client).
+
+3. Click into the event. Under **Actor Details** you'll see the type is an **identity chain with two identities**: the agent's client *and you*, your GitHub user, listed as the **User**. The raw data shows `grant_type: authorization_code` and `scopes: ["mcp:tools"]`.
+
+</Steps>
+
+That two-identity chain is the whole point. The server no longer sees an anonymous caller, and it no longer sees a faceless shared key. It sees *your agent acting on behalf of you*, recorded as a fact your zone can show anyone. Compare that to Chapter 0, where every call was indistinguishable from every other.
+
+<Aside type="caution" title="What you won't see yet, and why">
+You'll notice the audit log shows the *sign-in*, the token your zone issued, but not the individual `get_support_tickets` call. That's expected. Right now your server verifies the token locally (it checks the signature against your zone's keys without calling Keycard), so the tool calls themselves never reach the audit log. Starting in Chapter 4, your server begins exchanging that token for downstream credentials on every call, and *those* exchanges show up here, one audit entry per tool call, each tied back to you. The identity you just established is what every one of those future entries will hang on.
+</Aside>
+
+<Checkpoint>
+Your agent is reconnected through your zone, `get_support_tickets` returns the five tickets again (now with a token, not anonymously), and your zone's audit log shows a `credentials:issue` event for your MCP resource with a two-identity chain naming you as the user. The endpoint that rejected everyone in Chapter 2 now accepts you, specifically, and can prove it was you.
+</Checkpoint>
