@@ -9,3 +9,7 @@ dist/
 
 # Local secrets — the .env story is the whole workshop; never commit it
 .env
+
+# Keycard CLI writes this when authorizing resources; the workshop uses .env,
+# not keycard.toml, and it would pin one person's zone/org. Never commit it.
+keycard.toml

@@ -3,10 +3,135 @@ title: "Chapter 2: Protect the endpoint"
 description: Put Keycard bearer-token authentication in front of /mcp so anonymous calls get rejected.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Steps, Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
 
-<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+This is where the first leak closes. Right now anyone who can reach `localhost:8000` can call every tool, because the server has no way to ask who's calling. We're going to put a Keycard bearer-token check in front of `/mcp`. After this, a request without a valid token gets a `401`, and the only way to get a valid token is to go through your zone.
 
-This is where the first leak closes. You'll add Keycard's `mcpAuthMetadataRouter` and `requireBearerAuth` to the server, so `/mcp` now demands a valid token and advertises how to get one.
+We are not hand-rolling any of this. Verifying a JWT properly means fetching the issuer's signing keys, checking the signature, the issuer, the audience, and the expiry, and getting every one of them right. The `@keycardai/mcp` SDK does all of it. Our job is to wire it in correctly and understand what each piece is doing.
 
-The test for "done": the anonymous `curl` that worked in Chapter 0 comes back `401`. Your agent can't reach the tools anymore either, which is exactly the problem the next chapter solves.
+## What we're adding
+
+Two pieces, and it's worth keeping them straight because they do different jobs:
+
+- **`mcpAuthMetadataRouter`** advertises *how* to authenticate. It serves a small metadata document at a well-known URL that tells any agent "here's the issuer to get a token from." It enforces nothing. It's a signpost.
+- **`requireBearerAuth`** is the actual gate. It's middleware that runs before your tool handler and rejects the request unless it carries a valid token from your zone, minted for this resource.
+
+The signpost is what makes the gate usable: when the gate rejects an anonymous request, its `401` points back at the metadata, so an agent can discover where to log in and try again.
+
+## Install the SDK
+
+From inside `0_mcp-server/` (the same directory you've been working in since Chapter 0):
+
+```sh
+npm install @keycardai/mcp
+```
+
+## Add your Keycard values to `.env`
+
+Open `.env` and add two values from Chapter 1:
+
+```sh
+# The zone that issues and verifies tokens (your issuer URL).
+KEYCARD_URL=https://<your-zone-id>.keycard.cloud
+
+# This server's resource URI, exactly as you registered it in the zone.
+MCP_RESOURCE_URL=http://localhost:8000/mcp
+```
+
+`KEYCARD_URL` is the issuer your server trusts. `MCP_RESOURCE_URL` is the audience your server demands. The next section shows why each one is load-bearing.
+
+## Wire in the two pieces
+
+Open `src/server.ts`. We need to read those two new env vars, mount the metadata router, and put `requireBearerAuth` in front of the `/mcp` route.
+
+<AgentPrompt>
+In mcp-server/src/server.ts, add Keycard bearer-token auth. Import mcpAuthMetadataRouter from "@keycardai/mcp/server/auth/router" and requireBearerAuth from "@keycardai/mcp/server/auth/middleware/bearerAuth". Read KEYCARD_URL and MCP_RESOURCE_URL from the environment, failing clearly if either is missing. Mount mcpAuthMetadataRouter with the issuer set to KEYCARD_URL and scopesSupported of mcp:tools. Add requireBearerAuth as middleware on the POST /mcp route, with issuers set to KEYCARD_URL and audiences set to MCP_RESOURCE_URL, before the existing handler. Don't change the handler itself.
+</AgentPrompt>
+
+Here's what that produces. First, the imports and a small helper to read required env vars:
+
+```ts
+import { requireBearerAuth } from "@keycardai/mcp/server/auth/middleware/bearerAuth";
+import { mcpAuthMetadataRouter } from "@keycardai/mcp/server/auth/router";
+
+/** Read a required env var, failing with a useful message instead of a cryptic error later. */
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing ${name} — copy .env.example to .env and fill in the workshop values.`);
+  }
+  return value;
+}
+
+const KEYCARD_URL = requireEnv("KEYCARD_URL");
+const MCP_RESOURCE_URL = requireEnv("MCP_RESOURCE_URL");
+```
+
+Then mount the metadata router so the server advertises how to authenticate:
+
+```ts
+app.use(
+  mcpAuthMetadataRouter({
+    oauthMetadata: { issuer: KEYCARD_URL },
+    scopesSupported: ["mcp:tools"],
+    resourceName: "Support Escalation MCP",
+  }),
+);
+```
+
+And put the gate in front of `/mcp`:
+
+```ts
+app.post(
+  "/mcp",
+  requireBearerAuth({ issuers: KEYCARD_URL, audiences: MCP_RESOURCE_URL }),
+  async (req, res) => {
+    // ...the existing handler is unchanged...
+  },
+);
+```
+
+## Why `issuers` and `audiences` are both required
+
+`requireBearerAuth` does two checks that matter, and skipping either one leaves a hole:
+
+- **`issuers`** rejects any token not signed by your zone. Without it, the middleware would accept any validly-signed JWT from anywhere. (The SDK actually throws if you provide neither a verifier nor `issuers`, precisely so you can't ship that mistake.)
+- **`audiences`** binds the token to *this* resource. Your zone might mint tokens for several resources, Linear, Supabase, your MCP server. A token minted for Linear is a real, valid, signed token from your zone, but it has no business calling your tools. The audience check confirms the token's `aud` claim matches `http://localhost:8000/mcp` before letting it through, so a token meant for one resource can't be replayed against another.
+
+Issuer plus audience is the whole security story for this chapter: trust only your zone, and only tokens actually meant for this endpoint.
+
+<Aside type="note" title="Why we advertise a scope but don't enforce it yet">
+You'll notice `scopesSupported: ["mcp:tools"]` in the metadata, but `requireBearerAuth` doesn't list it as a `requiredScopes`. That's deliberate. Advertising the scope tells well-behaved agents what to ask for. Enforcing it would reject any token that arrives without `mcp:tools`, and at this stage we can't guarantee every coding agent requests it. The leak we're closing here, "anyone can call the tools", is fully closed by the issuer and audience checks. Enforcing scopes is a hardening step that makes more sense once agents are actually connecting, which is the next chapter.
+</Aside>
+
+## See it reject anonymous calls
+
+Restart the server if it isn't already running (`npm run dev`), then make the same kind of anonymous call your agent made in Chapter 0:
+
+```sh
+curl -i -X POST http://localhost:8000/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+You get a `401`, and among the response headers (alongside the usual `Date`, `Content-Type`, and friends) is the one that matters:
+
+```
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer resource_metadata="http://localhost:8000/.well-known/oauth-protected-resource/mcp"
+```
+
+That `WWW-Authenticate` header is the signpost doing its job. It's not just a rejection; it tells the caller exactly where to look to find out how to authenticate. Open that metadata URL in your browser and you'll see your issuer listed. That's the breadcrumb an agent follows to start an OAuth login, which is exactly what happens in Chapter 3.
+
+## You just locked yourself out, on purpose
+
+If you still have your agent connected from Chapter 0, try a tool call now. It fails. The agent has no token, and the server now requires one. That's not a bug, it's the entire point of this chapter: the endpoint that accepted anyone now accepts no one, until they can prove who they are.
+
+A valid token would get a `200` (you'll see that for yourself next chapter, when your agent logs in through the zone and reconnects). There's no easy way to mint one by hand right now, and that's fine. The thing to confirm here is the rejection.
+
+<Checkpoint>
+An anonymous `curl` to `/mcp` returns `401` with a `WWW-Authenticate` header pointing at your resource metadata, and your Chapter 0 agent can no longer call the tools. The endpoint is closed. Chapter 3 hands your agent a key.
+</Checkpoint>

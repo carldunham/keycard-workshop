@@ -26,6 +26,8 @@ cp .env.example .env
 npm run dev
 ```
 
+This checkpoint is the Keycard-protected server from Chapter 2, so `.env` also needs your `KEYCARD_URL` and `MCP_RESOURCE_URL` (both explained in `.env.example`). Without them the server exits at startup with a message telling you what's missing.
+
 The server speaks Streamable HTTP at `http://localhost:8000/mcp`. Leave `npm run dev` running and connect your coding agent to that URL.
 
 ## Connect your agent

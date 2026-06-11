@@ -1,15 +1,87 @@
 ---
 title: "Chapter 1: Set up Keycard"
-description: Sign up for Keycard and create the resource and application your server will use.
+description: Sign up for Keycard, then create the resource and application your server needs before you can protect it.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Checkpoint from '../../../components/Checkpoint.astro';
 
-<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+This chapter is all console, no code. The server keeps running exactly as it is. What we're doing here is registering two things in Keycard that the next chapter wires together: a **resource** that represents your `/mcp` endpoint, and an **application** that represents your server.
 
-This chapter is all console, no code. You'll sign up for Keycard with your GitHub account, then create the two things the rest of the workshop hangs off:
+You don't need to understand every Keycard concept to get through this. We'll define each piece as we create it, and you'll see why it matters when we use it in Chapter 2.
 
-- The **MCP server resource** (`http://localhost:8000/mcp`), set to use the zone provider.
-- The **application** that represents your server, with the credentials you'll drop into `.env` next chapter.
+## Sign up
 
-Nothing about the running server changes yet. We're setting up the pieces before we wire them in.
+<Steps>
+
+1. Go to [console.keycard.ai](https://console.keycard.ai) and create an account with your GitHub login. GitHub is the identity provider for this workshop, so the account you sign in with here is the same identity that will show up in the audit log later.
+
+2. You land in a **zone**. A zone is your isolated slice of Keycard: it has its own identity provider, its own resources and applications, and its own audit log. Everything you build today lives in this one zone.
+
+</Steps>
+
+## Grab your zone's issuer URL
+
+Your zone is also an OAuth issuer. It mints the tokens your server will verify, and it has a stable URL you'll need in the next chapter.
+
+<Steps>
+
+1. Click **Zone** → **Zone Settings**. Copy your **Zone ID** now (you need it in the next step), and note your **Organization ID** while you're here (it comes up in a later chapter, when your server starts calling Keycard's APIs).
+
+2. Your issuer URL follows directly from the Zone ID:
+
+   ```
+   https://<your-zone-id>.keycard.cloud
+   ```
+
+   Keep this handy. In Chapter 2 it becomes `KEYCARD_URL`, the issuer your server trusts tokens from.
+
+</Steps>
+
+## Create the MCP server resource
+
+A **resource** is anything an agent gets a token for: a third-party API, a database, or, in this case, your own MCP endpoint. Registering your endpoint as a resource is what lets Keycard mint tokens *for* it and verify them.
+
+<Steps>
+
+1. Go to **Resources** → add a new resource.
+
+2. Set the **identifier** to your endpoint, including the `/mcp` path:
+
+   ```
+   http://localhost:8000/mcp
+   ```
+
+   This exact string matters. When your server verifies a token in Chapter 2, it checks that the token's audience matches this identifier. Keycard compares it as an exact string, so `http://localhost:8000` (no path) or a trailing slash will not match. Type it exactly as above.
+
+3. Set the resource's **credential provider** to the **Zone Provider**.
+
+   <Aside type="caution" title="This one trips people up">
+   Your zone has more than one provider available, and it's easy to pick the wrong one. Your MCP server is *your own* endpoint, so the zone itself issues and verifies its tokens. That's the Zone Provider. If you point this resource at a third-party OAuth provider (like Linear, which we'll add later), Keycard tries to run *that* provider's login flow for your own server, and nothing works. We're using the Zone Provider here, the third-party providers come later, for the resources that actually need them.
+   </Aside>
+
+</Steps>
+
+## Create the application
+
+A **resource** is the thing being accessed. An **application** is the thing doing the accessing, your server's identity in Keycard. The application is what *provides* your MCP resource and, in later chapters, what *depends on* the other resources your server reaches (Supabase, Anthropic, Linear).
+
+<Steps>
+
+1. Go to **Applications** → add a new application. Give it a name like `Keycard Workshop App`.
+
+2. Mark it as **providing** the MCP server resource you just created. An application provides its own MCP server and depends on everything else it talks to. Right now there's only the one resource; we'll add dependencies as we go.
+
+3. Set **consent** to **required**. This means the first time an agent connects, the person behind it has to explicitly approve access. That approval is the front door of the whole delegation story, and we'll watch it happen in Chapter 3.
+
+4. Open the application's **Application Credentials**. You'll see a `client_id` and a `client_secret`. You don't need them for Chapter 2 (protecting the endpoint only needs the issuer URL and the resource identifier), but you will starting in Chapter 4, when your server begins exchanging tokens for other resources. Leave them where they are; we'll come back for them.
+
+</Steps>
+
+<Aside type="note" title="Why nothing broke yet">
+Your server is still the wide-open v1 from Chapter 0. Registering a resource and an application in the console doesn't touch the running code. We've just described, to Keycard, what your server *is*. Chapter 2 is where the server starts checking with Keycard on every request.
+</Aside>
+
+<Checkpoint>
+You're signed into a Keycard zone, you have your issuer URL (`https://<your-zone-id>.keycard.cloud`), and your zone has two new entries: a resource at `http://localhost:8000/mcp` using the Zone Provider, and an application that provides it with consent set to required.
+</Checkpoint>
