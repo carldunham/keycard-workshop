@@ -51,7 +51,11 @@ keycard-workshop/
 │   │                                   #   clean commit + cp-* tag per checkpoint. NOT
 │   │                                   #   attendee-facing; numbered folders are generated from it.
 │   ├── package.json  tsconfig.json  README.md  .env.example
-│   ├── data/tickets.json               # 5 fake tickets, fixed UUIDs; contact PII structured, over-shared PII in body
+│   ├── data/tickets.json               # 5 fake tickets, fixed UUIDs; contact PII structured, over-shared PII in body.
+│   │                                   #   Bodies are CUSTOMER-VOICE (first person; PII arrives inside pasted artifacts:
+│   │                                   #   a refund form, a dashboard config, a CSV excerpt, a HAR header). Never
+│   │                                   #   narrate the PII ("she provided her SSN…") — narrated/dense PII makes coding
+│   │                                   #   agents lecture and offer to redact mid-demo (observed 2026-06-11).
 │   └── src/
 │       ├── server.ts                   # Express 5 + stateless Streamable HTTP; /mcp unauth in v1, Keycard-protected from cp-1
 │       ├── tickets.ts                  # local JSON datastore module (Ch.4 swaps internals → Supabase)
