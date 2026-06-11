@@ -24,8 +24,8 @@ export type Ticket = z.infer<typeof TicketSchema>;
 
 /** Load all support tickets from the local datastore. */
 export function loadTickets(): Ticket[] {
-  // Resolved from the repo root (where `npm run dev`/`start` run), so the
-  // same path works in dev (tsx) and in the compiled build (dist).
+  // Resolved from the server folder (wherever you run `npm run dev`/`start`),
+  // so the same path works in dev (tsx) and in the compiled build (dist).
   const raw = readFileSync(resolve(process.cwd(), "data/tickets.json"), "utf-8");
   return z.array(TicketSchema).parse(JSON.parse(raw));
 }

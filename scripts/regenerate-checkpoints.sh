@@ -2,7 +2,7 @@
 #
 # Regenerate the numbered checkpoint folders from tagged commits.
 #
-# Source of truth = the cp-* tags on the authoring branch (mcp-server-init),
+# Source of truth = the cp-* tags on the authoring branch (workshop-build),
 # one tag per checkpoint, with the app at mcp-server/. Each numbered folder is
 # a DISPOSABLE build artifact: never hand-edit it. To change a checkpoint, edit
 # its cp-* commit on the authoring branch, retag, and re-run this script — the

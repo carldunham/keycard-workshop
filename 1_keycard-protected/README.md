@@ -14,7 +14,7 @@ It works. It is also **deliberately insecure** — that's the point. Over the wo
 
 ## Prerequisites
 
-- Node.js >= 20.12
+- Node.js >= 22.9 (the npm scripts use `--env-file-if-exists`, which older Node doesn't have)
 - The shared workshop Linear API key and team ID (provided by the instructor)
 
 ## Setup
@@ -25,6 +25,8 @@ cp .env.example .env
 # paste LINEAR_API_KEY into .env
 npm run dev
 ```
+
+This checkpoint is the Keycard-protected server from Chapter 2, so `.env` also needs your `KEYCARD_URL` and `MCP_RESOURCE_URL` (both explained in `.env.example`). Without them the server exits at startup with a message telling you what's missing.
 
 The server speaks Streamable HTTP at `http://localhost:8000/mcp`. Leave `npm run dev` running and connect your coding agent to that URL.
 

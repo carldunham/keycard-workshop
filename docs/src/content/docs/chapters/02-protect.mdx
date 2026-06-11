@@ -40,17 +40,17 @@ KEYCARD_URL=https://<your-zone-id>.keycard.cloud
 MCP_RESOURCE_URL=http://localhost:8000/mcp
 ```
 
-`KEYCARD_URL` is the issuer your server trusts. `MCP_RESOURCE_URL` is the audience your server demands. The next section shows why each one is load-bearing.
+`KEYCARD_URL` is the issuer your server trusts (no trailing slash; tokens name the issuer without one, and the strings must match exactly). `MCP_RESOURCE_URL` is the audience your server demands. The next section shows why each one is load-bearing.
 
 ## Wire in the two pieces
 
 Open `src/server.ts`. We need to read those two new env vars, mount the metadata router, and put `requireBearerAuth` in front of the `/mcp` route.
 
 <AgentPrompt>
-In mcp-server/src/server.ts, add Keycard bearer-token auth. Import mcpAuthMetadataRouter from "@keycardai/mcp/server/auth/router" and requireBearerAuth from "@keycardai/mcp/server/auth/middleware/bearerAuth". Read KEYCARD_URL and MCP_RESOURCE_URL from the environment, failing clearly if either is missing. Mount mcpAuthMetadataRouter with the issuer set to KEYCARD_URL and scopesSupported of mcp:tools. Add requireBearerAuth as middleware on the POST /mcp route, with issuers set to KEYCARD_URL and audiences set to MCP_RESOURCE_URL, before the existing handler. Don't change the handler itself.
+In src/server.ts, add Keycard bearer-token auth. Import mcpAuthMetadataRouter from "@keycardai/mcp/server/auth/router" and requireBearerAuth from "@keycardai/mcp/server/auth/middleware/bearerAuth". Read KEYCARD_URL and MCP_RESOURCE_URL from the environment, failing clearly if either is missing. Mount mcpAuthMetadataRouter with the issuer set to KEYCARD_URL and scopesSupported of mcp:tools. Add requireBearerAuth as middleware on the POST /mcp route, with issuers set to KEYCARD_URL and audiences set to MCP_RESOURCE_URL, before the existing handler. Don't change the handler itself.
 </AgentPrompt>
 
-Here's what that produces. First, the imports and a small helper to read required env vars:
+Here's what that produces. First, the imports and a small helper to read required env vars (you'll notice `linear.ts` has the same little helper; each file keeps its own copy so it reads standalone, and so this chapter's change stays entirely inside `server.ts`):
 
 ```ts
 import { requireBearerAuth } from "@keycardai/mcp/server/auth/middleware/bearerAuth";

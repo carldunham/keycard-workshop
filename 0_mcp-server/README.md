@@ -14,7 +14,7 @@ It works. It is also **deliberately insecure** — that's the point. Over the wo
 
 ## Prerequisites
 
-- Node.js >= 20.12
+- Node.js >= 22.9 (the npm scripts use `--env-file-if-exists`, which older Node doesn't have)
 - The shared workshop Linear API key and team ID (provided by the instructor)
 
 ## Setup
