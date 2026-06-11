@@ -5,3 +5,4 @@
 cp-0	0_mcp-server
 cp-1	1_keycard-protected
 cp-2	2_vault-datastore
+cp-3	3_llm-masking

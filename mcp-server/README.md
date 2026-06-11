@@ -9,7 +9,7 @@ It works. It is also **deliberately insecure** — that's the point. Over the wo
 | Tool | What it does |
 | --- | --- |
 | `get_support_tickets` | Reads support tickets (Supabase, credential brokered per request by Keycard) |
-| `escalate_ticket` | Creates a Linear issue from a ticket |
+| `escalate_ticket` | Creates a Linear issue from a ticket — the body is PII-masked and labeled by an LLM first (Anthropic key brokered per request by Keycard) |
 | `delete_issue` | Trashes a Linear issue |
 
 ## Prerequisites
@@ -26,9 +26,16 @@ cp .env.example .env
 npm run dev
 ```
 
-This checkpoint is the server as of Chapter 4, so `.env` also needs your `KEYCARD_URL` and `MCP_RESOURCE_URL` (Chapter 2), plus `KEYCARD_CLIENT_ID`, `KEYCARD_CLIENT_SECRET`, and `SUPABASE_URL` (Chapter 4). All five are explained in `.env.example`. Without them the server exits at startup with a message telling you what's missing.
+This checkpoint is the server as of Chapter 5, so `.env` needs:
 
-Tickets now come from Supabase. The database's secret API key is **not** in `.env`; the server obtains it per request from Keycard's vault via token exchange. If you're running your own Supabase project instead of the workshop's shared one, seed it with `data/seed.sql` first.
+- `LINEAR_API_KEY` + `LINEAR_TEAM_ID` — the shared workshop Linear key and team (Chapter 0)
+- `KEYCARD_URL` + `MCP_RESOURCE_URL` — bearer auth on `/mcp` (Chapter 2)
+- `KEYCARD_CLIENT_ID` + `KEYCARD_CLIENT_SECRET` — the application's own credentials, used for token exchange (Chapter 4)
+- `SUPABASE_URL` — where the tickets live; doubles as the vault resource identifier (Chapter 4)
+
+Each one is explained in `.env.example`. Without them the server exits at startup with a message telling you what's missing.
+
+Two credentials are deliberately **not** in `.env`: the Supabase secret API key and the Anthropic API key both live in Keycard's vault, and the server exchanges the caller's token for them per request. If you're running your own Supabase project instead of the workshop's shared one, seed it with `data/seed.sql` first.
 
 The server speaks Streamable HTTP at `http://localhost:8000/mcp`. Leave `npm run dev` running and connect your coding agent to that URL.
 

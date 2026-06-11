@@ -31,6 +31,10 @@ The console shows it exactly once, at creation. Nothing is broken: open your app
 
 If token exchange failed once (a typo'd `KEYCARD_URL`, a Wi-Fi blip while reaching your zone) and now *every* exchange fails the same way even though the cause is gone, restart the server (`Ctrl+C`, `npm run dev`). The exchange client caches its first discovery attempt for the life of the process, including a failed one. Restarting clears it. As a rule of thumb, restart after any `.env` change anyway; the file is only read at startup.
 
+### `escalate_ticket` fails with a bare "Not Found" after Chapter 5
+
+The masking call is hitting `https://api.anthropic.com/messages` (no `/v1`), which 404s. The `@ai-sdk/anthropic` provider falls back to an ambient `ANTHROPIC_BASE_URL` environment variable when one is set, and the shell a coding agent launches the server from often sets one without the `/v1` path (Claude Code does). The fix is in the chapter's code: pass `baseURL: "https://api.anthropic.com/v1"` explicitly to `createAnthropic`, alongside the exchanged key. If you wrote the chapter by hand and skipped it, that's the line you're missing.
+
 ### `get_support_tickets` returns empty or errors after the Chapter 4 switch
 
 Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in your zone (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `2_vault-datastore/` folder in the SQL Editor).
