@@ -155,7 +155,7 @@ Why `TokenExchangeClient` and not `AuthProvider.exchangeTokens`: the latter has 
 
 This gives a complete per-user delegation chain in the audit log: who signed in, which tool ran, which resource was exchanged for, with which scopes, allowed or denied.
 
-**Local dev:** the app's `client_id`/`client_secret` (console → Application Credentials) live in `.env`. No Keycard CLI prereq, no `keycard.toml`. **Production story: WIF** — a deployed, finished variant with **zero secrets** is a separate instructor-demo deliverable, shown with an explanation of why local dev still carries one secret pair and production carries none.
+**Local dev:** the app's `client_id`/`client_secret` (console → Application Credentials) live in `.env`. No Keycard CLI prereq, no `keycard.toml`. **OPEN (Kim to call):** which chapter adds the secret to `.env` — the outline says Ch.2, the written docs defer to Ch.4 where token exchange first uses it; pick one and align both. **Production story: WIF** — a deployed, finished variant with **zero secrets** is a separate instructor-demo deliverable, shown with an explanation of why local dev still carries one secret pair and production carries none.
 
 ---
 
@@ -202,12 +202,12 @@ when {
 | Ch | Title | What changes | Where |
 |---|---|---|---|
 | 0 | Clone the insecure v1 | Attendee connects their agent to `http://localhost:8000/mcp`, lists tickets, escalates one — raw PII lands in the shared Linear workspace via the shared key through an unauthenticated endpoint. The oh-no moment. | — (clone + `.env`) |
-| 1 | Keycard signup + console | Sign up (GitHub social login), create the MCP resource (`http://localhost:8000/mcp`, Zone Provider) + the application. Console only. | console |
+| 1 | Keycard signup + console | **Front-loaded console chapter (locked 2026-06-11; all console setup lives here, Ch.4–6 are code-only).** Sign up (GitHub social login), console overview (incl. the prepopulated Keycard CLI app, Events API + OIDC userinfo resources, Grants), set up the **GitHub OIDC identity provider** (attendee creates a GitHub OAuth app, configures GitHub OIDC as the zone provider — teach OIDC-vs-OAuth provider distinction; already live in the PoC zone, so the verified Ch.3 flow used it), create **all four resources** (MCP `http://localhost:8000/mcp` w/ Zone Provider; Supabase + Anthropic as vault; Linear via the shared Keycard-provided Linear OAuth app), and the application (provides MCP only, depends on all four, consent `required`). | console |
 | 2 | Protect `/mcp` | `mcpAuthMetadataRouter` + `requireBearerAuth({ issuers, audiences })` from `@keycardai/mcp` (`mcp:tools` advertised but not enforced — see §10 checkpoint-1 note). Anonymous curl now 401s. | `src/server.ts` |
 | 3 | Agent login | Reconnect the agent, now via OAuth through the zone (GitHub). No console step and no code change: the agent's native MCP OAuth follows the `401` → `WWW-Authenticate` → PRM → issuer → DCR + PKCE → browser chain on its own. Identity appears in the audit log as a two-identity chain (agent client + the human). | agent config |
-| 4 | Datastore | Supabase vault resource; `tickets.ts` internals → `supabase-js` with the per-request vault exchange. | `src/tickets.ts`, `src/keycard.ts` |
+| 4 | Datastore | `tickets.ts` internals → `supabase-js` with the per-request vault exchange (the vault resource itself was created in Ch.1; the vaulted secret is the **service-role key**, not a connection string). | `src/tickets.ts`, `src/keycard.ts` |
 | 5 | LLM masking | Anthropic vault resource; `pii.ts`; escalate masks before posting. **Still the god key for Linear** — one variable per chapter. | `src/pii.ts`, `src/tools/escalate-ticket.ts` |
-| 6 | Linear OAuth | Own Linear OAuth app per attendee; provider + resource in console; `linear.ts` credential seam → token exchange (`issues:create` / `write`). **Delete the shared key from `.env`.** | `src/linear.ts`, console |
+| 6 | Linear OAuth | **Shared Keycard-provided Linear OAuth app** (decision 2026-06-11; supersedes per-attendee apps — resource + auto-provisioned provider were created in Ch.1). `linear.ts` credential seam → token exchange (`issues:create` for escalate / `write` for delete). **Delete the shared key from `.env`.** | `src/linear.ts` |
 | 7 | Policy | Scope-cap permit (§7). Escalate still works; delete is denied; both visible in audit. | console (Cedar) |
 | 8 | Walkthrough | Full run; near-empty `.env` (client creds only); audit log review; WIF deployed demo + "zero secrets in production" story. | — |
 
@@ -220,10 +220,10 @@ Standard local port **8000** — every attendee's `http://localhost:8000/mcp` ma
 ## 9. Console setup needed from Kim
 
 1. **Shared demo Linear workspace:** **full-access** personal API key + team ID (ready now) — for v1 verification and the workshop `.env` handout. Full access is deliberate: attendees never create keys (their only least-privilege path is OAuth in Ch.6), so the v1 key is the unrebuttable "god key" the whole arc dismantles.
-2. **Zone/org** to target for the PoC end-state build.
+2. **Zone/org** to target for the PoC end-state build — DONE (zone `mdk4bka0rus000vnxnf6pnoat9`, org `y69ol78x446jsfwusze2x5zaar`, prod), **with GitHub OIDC already configured as the zone identity provider** (so the verified Ch.3 agent login already exercised the final IdP flow; attendees set up their own in Ch.1).
 3. **Supabase:** project URL + service role key → vault resource. (Seed SQL provided by the build.)
 4. **Anthropic:** API key → vault resource.
-5. **Linear OAuth app** (PoC instance of the per-attendee step): client id/secret, Keycard redirect URI, scopes `read`, `issues:create`, `write` (`write` must be *available* so delete can request it and the policy can deny it; **no `admin`** — incompatible with `actor=app`). Provider Authorization URL = `https://linear.app/oauth/authorize?actor=app`.
+5. **Linear OAuth app — DONE, shared (2026-06-11):** one Keycard-provided Linear OAuth app for the whole room (supersedes per-attendee apps). Client id/secret live in the internal outline doc only (never in this repo; rotate the secret after the workshop). Scopes `read`, `issues:create`, `write` (`write` must be *available* so delete can request it and the policy can deny it; **no `admin`** — incompatible with `actor=app`). Provider Authorization URL = `https://linear.app/oauth/authorize?actor=app` (set when the resource is created in Ch.1).
 6. **Application:** dependencies = MCP + Supabase + Anthropic + Linear; provides = MCP only; consent `required` (good teaching; confirm at runthrough).
 7. **Cedar policy** (§7) at the Ch.7 build step.
 
