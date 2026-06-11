@@ -155,7 +155,7 @@ Why `TokenExchangeClient` and not `AuthProvider.exchangeTokens`: the latter has 
 
 This gives a complete per-user delegation chain in the audit log: who signed in, which tool ran, which resource was exchanged for, with which scopes, allowed or denied.
 
-**Local dev:** the app's `client_id`/`client_secret` (console → Application Credentials) live in `.env`. No Keycard CLI prereq, no `keycard.toml`. **OPEN (Kim to call):** which chapter adds the secret to `.env` — the outline says Ch.2, the written docs defer to Ch.4 where token exchange first uses it; pick one and align both. **Production story: WIF** — a deployed, finished variant with **zero secrets** is a separate instructor-demo deliverable, shown with an explanation of why local dev still carries one secret pair and production carries none.
+**Local dev:** the app's `client_id`/`client_secret` (console → Application Credentials) live in `.env`, **added in Ch.4** where token exchange first needs them (resolved 2026-06-11). They are NOT needed for Ch.2 bearer auth — `requireBearerAuth` verifies via the zone's public JWKS and consumes only `KEYCARD_URL` + `MCP_RESOURCE_URL`; the verified cp-1 runs with no client secret in `.env`. (The secret authenticates the app to the STS for exchanges, not the server to incoming callers.) No Keycard CLI prereq, no `keycard.toml`. **Production story: WIF** — a deployed, finished variant with **zero secrets** is a separate instructor-demo deliverable, shown with an explanation of why local dev still carries one secret pair and production carries none.
 
 ---
 
