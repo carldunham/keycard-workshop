@@ -13,3 +13,7 @@ dist/
 # Keycard CLI writes this when authorizing resources; the workshop uses .env,
 # not keycard.toml, and it would pin one person's zone/org. Never commit it.
 keycard.toml
+
+# Settings
+.claude/
+.vscode/
