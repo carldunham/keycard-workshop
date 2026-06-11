@@ -1,6 +1,6 @@
 ---
 title: "Chapter 5: Mask PII with an LLM"
-description: Run each escalation through an LLM that strips the customer's PII and classifies the issue before it reaches Linear.
+description: Run each escalation through an LLM that writes the handoff title, strips the customer's PII, and labels the issue, on an Anthropic key that never leaves the vault.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -9,14 +9,14 @@ import Checkpoint from '../../../components/Checkpoint.astro';
 
 Back in Chapter 0, your agent may have hesitated before escalating that ticket. It saw the card number and the SSN, warned you, maybe offered to redact them. And then it couldn't, because `escalate_ticket` takes only a ticket ID and the server builds the issue body itself, verbatim. That was the point of the exercise: an agent's good judgment isn't a security control. The data crosses the compliance boundary on the server's terms, so the fix has to live server-side.
 
-This is the chapter where it does. Before an escalation posts to Linear, an LLM rewrites the ticket body: every name, email, SSN, card number, address, and pasted credential becomes a placeholder, and everything engineering actually needs stays put. The same call classifies the issue against the workspace's labels, so the issue lands triaged as well as clean.
+This is the chapter where it does. Before an escalation posts to Linear, an LLM rewrites the whole crossing: it writes a fresh engineering-facing title for the issue, rewrites the body so that every name, email, phone number, SSN, card number, address, and pasted credential becomes a placeholder, and classifies the issue against the workspace's labels. Nothing customer-typed reaches Linear as-is.
 
-One more thing makes this a Keycard chapter and not just an LLM chapter: the Anthropic API key the masking call runs on is **born vaulted**. It never appears in `.env`, never lands on your laptop. The server exchanges the caller's token for it on every escalation, exactly the way it gets the Supabase key. By the end of this chapter, one tool call produces *two* attributed credential events in your audit log.
+One more thing makes this a Keycard chapter and not just an LLM chapter: the Anthropic API key the call runs on is **born vaulted**. It never appears in `.env`, never lands on your laptop. The server exchanges the caller's token for it on every escalation, exactly the way it gets the Supabase key. By the end of this chapter, one tool call produces *two* attributed credential events in your audit log.
 
 ## The shape of the change
 
-- **`src/pii.ts`** (new) holds the whole masking story: the PII types we look for, the label taxonomy, and a `maskTicket()` function that makes one structured-output call to a small, fast model. Raw PII exists only inside that function.
-- **`src/tools/escalate-ticket.ts`** masks before it posts. The issue body becomes the masked text plus non-PII metadata (plan tier, severity) plus the ticket UUID, and the tool's output now reports what it masked.
+- **`src/pii.ts`** (new) holds the whole rewriting story: the PII types we look for, the label taxonomy, and a `maskTicket()` function that makes one structured-output call to a small, fast model and returns the title, the masked body, and the labels together. Raw PII exists only inside that function.
+- **`src/tools/escalate-ticket.ts`** rewrites before it posts. The issue title becomes the model's case summary (prefixed `[case]`), the body becomes the masked text plus non-PII metadata (plan tier, severity) plus the ticket UUID, and the tool's output now reports what it masked.
 - **`src/linear.ts`** grows one query: Linear attaches labels by ID, not name, so the model's label names get resolved to IDs at the last moment.
 
 And the part that doesn't change: Linear itself still runs on the shared god key. One variable per chapter; the key dies in Chapter 6.
@@ -25,7 +25,9 @@ And the part that doesn't change: Linear itself still runs on the shared god key
 
 Look at what `escalate_ticket` already computes: Linear priority. Severity is a structured enum (`critical`, `high`, `medium`, `low`), so priority is a four-row lookup table. It's deterministic, instant, free, and can't return an invalid value. Putting a model there would make it slower, more expensive, *and* less reliable.
 
-Masking and labeling are the opposite case. "Find the PII a stressed customer pasted into a refund form" and "decide whether this is a `payments` issue or an `api` issue" are judgment calls over free text. There's no table to write. That's the dividing line worth carrying out of this workshop: use a table where the answer is deterministic, and spend the model only where judgment is the actual work.
+Masking, titling, and labeling are the opposite case. "Find the PII a stressed customer pasted into a refund form," "summarize this for the engineer picking it up," and "decide whether this is a `payments` issue or an `api` issue" are judgment calls over free text. There's no table to write. That's the dividing line worth carrying out of this workshop: use a table where the answer is deterministic, and spend the model only where judgment is the actual work.
+
+The title is the cleanest illustration, because it splits down the middle. The `[case]` prefix is deterministic (every escalation gets it, so it's code, like the priority table). The title *text* is judgment: a support engineer handing a case to engineering doesn't copy the customer's subject line, they describe the malfunction. So the model writes it, and because it writes it fresh from the technical content instead of redacting customer prose, PII never has a path into it.
 
 ## Install the two new packages
 
@@ -44,30 +46,32 @@ Nothing. That's the headline. The Anthropic API key already sits in your zone's 
 ## Make the change
 
 <AgentPrompt>
-Add LLM-based PII masking and issue classification to the escalation path.
+Add LLM-based PII masking, issue titling, and classification to the escalation path.
 
-Create src/pii.ts. Export EntityTypeSchema, a zod enum of "NAME", "EMAIL", "PHONE", "SSN", "ADDRESS", "CREDIT_CARD", "CREDENTIAL". Export ISSUE_LABELS, a const array of the workspace's eight Linear label names: payments, webhooks, data-export, auth, frontend, api, infrastructure, notifications. Define a MaskResult zod schema with maskedText (string), detectedEntities (an array of objects with type EntityTypeSchema and placeholder string), and labels (an array of a zod enum over ISSUE_LABELS). Export an async function maskTicket(text, auth), where auth is AuthInfo from "@modelcontextprotocol/sdk/server/auth/types.js", that does the following on every call, caching nothing: exchange the caller's bearer token (auth.token) for the Anthropic API key via exchangeForCredential from ./keycard.js with "https://api.anthropic.com" as the resource; build a provider with createAnthropic from "@ai-sdk/anthropic", passing the exchanged apiKey AND an explicit baseURL of "https://api.anthropic.com/v1" (without the explicit baseURL the provider falls back to an ambient ANTHROPIC_BASE_URL env var, and the shell a coding agent launches the server from often has one); then make ONE structured-output call with generateText from "ai", model anthropic("claude-haiku-4-5"), the output option set to Output.object with the MaskResult schema, the ticket text as the prompt, and a system prompt that tells the model to: replace every piece of PII (names, emails, phone numbers, SSNs, postal addresses, payment card numbers, and credentials of any kind such as passwords, API keys, tokens, and signing secrets) with bracketed placeholders numbered per type like [EMAIL_1]; mask PII wherever it appears, including inside pasted artifacts like forms, configs, CSV rows, and request logs; keep all technical detail intact; report each masked value in detectedEntities as type and placeholder only, never repeating an original value anywhere in the output; and classify the issue with one to three labels, where "api" means inbound requests the customer makes to us, "webhooks" means outbound machine-to-machine events we send, and "notifications" means outbound human-facing messages. Return the validated object.
+Create src/pii.ts. Export EntityTypeSchema, a zod enum of "NAME", "EMAIL", "PHONE", "SSN", "ADDRESS", "CREDIT_CARD", "CREDENTIAL". Define ISSUE_LABELS (module-private), a const array of the workspace's eight Linear label names: payments, webhooks, data-export, auth, frontend, api, infrastructure, notifications. Put https://api.anthropic.com in a module constant ANTHROPIC_API_URL; it is both the vault resource identifier and the base of the provider URL. Define MaskResultSchema, a zod object with: title (string; describe it as a concise engineering-facing title summarizing the technical problem that must never include names, contact details, or anything else identifying the customer), maskedText (string), detectedEntities (an array of objects with type EntityTypeSchema and placeholder, where placeholder is a string constrained by the zod regex /^\[[A-Z_]+(_\d+)?\]$/ so a raw value can never pass validation), and labels (an array of a zod enum over ISSUE_LABELS, with min 1 and max 3). Export the inferred MaskResult type.
 
-In src/linear.ts, add an exported getLabelIds(names) that uses the existing linearRequest helper to run an issueLabels query filtered by name (Linear's IssueLabelFilter supports a name "in" comparator against a list of strings) and returns the matching label IDs. Give createIssue a fourth optional parameter labelIds (default empty array) and include it in the issueCreate input. Don't change how either function obtains the API key.
+Export an async function maskTicket(subject, body, auth), where auth is AuthInfo from "@modelcontextprotocol/sdk/server/auth/types.js", that does the following on every call, caching nothing: exchange the caller's bearer token (auth.token) for the Anthropic API key via exchangeForCredential from ./keycard.js with ANTHROPIC_API_URL as the resource; build a provider with createAnthropic from "@ai-sdk/anthropic", passing the exchanged apiKey AND an explicit baseURL of ANTHROPIC_API_URL plus "/v1" (without the explicit baseURL the provider falls back to an ambient ANTHROPIC_BASE_URL env var, and the shell a coding agent launches the server from often has one); then make ONE structured-output call with generateText from "ai", model anthropic("claude-haiku-4-5"), the output option set to Output.object with MaskResultSchema, and a prompt containing the subject line and the body. The system prompt tells the model: it receives a ticket's subject and body; write a concise engineering-facing title that describes the malfunction, never the customer, carrying no customer-identifying information; rewrite the body replacing every piece of PII (names, emails, phone numbers, SSNs, postal addresses, payment card numbers, and credentials of any kind such as passwords, API keys, tokens, and signing secrets) with bracketed placeholders numbered per type like [EMAIL_1]; mask PII wherever it appears, including inside pasted artifacts like forms, configs, CSV rows, and request logs; keep all technical detail intact; report each masked value in detectedEntities as type and placeholder only, never repeating an original value anywhere in the output; and classify the issue with one to three labels, where "api" means inbound requests the customer makes to us, "webhooks" means outbound machine-to-machine events we send, and "notifications" means outbound human-facing messages. Wrap the generateText call in a try/catch: ai-sdk errors carry the raw prompt and raw model output on the error object, so never rethrow or log them whole; instead throw a new plain Error with a short PII-free message (a "the model's answer was incomplete or didn't match the schema, retry the escalation" message for the SDK's NoOutputGeneratedError / NoObjectGeneratedError, and "PII masking failed:" plus the original error's message string otherwise). Return the validated object.
 
-In src/tools/escalate-ticket.ts: after loading the ticket, call maskTicket(ticket.body, auth). Build the issue description from the masked text, then the plan tier and severity line, then the support ticket UUID; remove the customer name/email/phone line entirely. Resolve the returned label names to IDs with getLabelIds and pass them to createIssue. Keep the severity-to-priority lookup table exactly as it is. Add maskedText and detectedEntities to the tool's outputSchema and to the returned result.
+In src/linear.ts, add an exported getLabelIds(names) that uses the existing linearRequest helper to run an issueLabels query filtered by name (Linear's IssueLabelFilter supports a name "in" comparator against a non-null list of strings) selecting only the node ids, and returns them. Give createIssue a fourth required parameter labelIds (a string array) and include it in the issueCreate input. Don't change how either function obtains the API key.
+
+In src/tools/escalate-ticket.ts: after loading the ticket, call maskTicket(ticket.subject, ticket.body, auth). Build the issue title as the string "[case] " followed by the returned title (the prefix is deterministic code, like the priority table; the title text is the model's judgment, like the labels). Build the issue description from the masked text, then the existing "---" divider, then the plan tier and severity line, then the support ticket UUID; remove the customer name/email/phone line entirely. Resolve the returned label names to IDs with getLabelIds and pass them to createIssue. Keep the severity-to-priority lookup table exactly as it is. Update the tool's description to say the escalation is sanitized server-side: an engineering-facing title, a body with PII replaced by placeholders, and labels, all generated automatically. Add maskedText and detectedEntities to the tool's outputSchema and to the returned result.
 
 Don't change src/keycard.ts, src/tickets.ts, src/tools/get-tickets.ts, or src/tools/delete-issue.ts.
 </AgentPrompt>
 
 ## What that produces
 
-The heart of `src/pii.ts` is one function, and its first line is the one to linger on:
+The heart of `src/pii.ts` is one function, and its first line is the one to linger on (error handling and comments trimmed here; the full file wraps the call in a try/catch because ai-sdk error objects carry the raw prompt, and only a plain message should ever leave the function):
 
 ```ts
-export async function maskTicket(text: string, auth: AuthInfo): Promise<MaskResult> {
+export async function maskTicket(subject: string, body: string, auth: AuthInfo): Promise<MaskResult> {
   const apiKey = await exchangeForCredential(auth.token, ANTHROPIC_API_URL);
   const anthropic = createAnthropic({ apiKey, baseURL: `${ANTHROPIC_API_URL}/v1` });
 
   const { output } = await generateText({
     model: anthropic("claude-haiku-4-5"),
     system: SYSTEM_PROMPT,
-    prompt: text,
+    prompt: `Subject: ${subject}\n\n${body}`,
     output: Output.object({ schema: MaskResultSchema }),
   });
   return output;
@@ -76,14 +80,18 @@ export async function maskTicket(text: string, auth: AuthInfo): Promise<MaskResu
 
 That `exchangeForCredential` call is character-for-character the one `tickets.ts` makes. Same function, same subject token, different resource string, and what comes back is a static API key instead of anything resembling an OAuth token. The call site can't tell the difference, and that's the design: the server asks Keycard for "a credential for this resource, on behalf of this caller," and the vault answers with whatever that resource needs. Your code stops knowing or caring what kind of secret it's holding, which is exactly the amount it should know.
 
-The schema is where the structure comes from. `Output.object()` takes the zod schema for `MaskResult`, so the model's answer comes back parsed and validated: a rewritten body, a list of `{ type, placeholder }` pairs, and one to three label names drawn from a `z.enum` of exactly the eight labels that exist in the workspace. The model literally cannot answer with a label Linear doesn't have.
+The schema is where the structure comes from, and it does more than shape the answer. `Output.object()` takes the zod schema for `MaskResult`, so the model's response comes back parsed and validated: labels are a `z.enum` of exactly the eight labels that exist in the workspace (the model literally cannot answer with one Linear doesn't have), the array is bounded to one to three, and every placeholder must match `/^\[[A-Z_]+(_\d+)?\]$/`. That last one matters: it turns "never repeat a raw value" from an instruction the model is asked to follow into a contract the answer has to pass.
 
 And in `escalate-ticket.ts`, the moment the leak closes:
 
 ```ts
-// Rewrite the body before it crosses the boundary. Past this line,
+// Rewrite the ticket before it crosses the boundary. Past this line,
 // nothing downstream ever sees the raw ticket.
-const masked = await maskTicket(ticket.body, auth);
+const masked = await maskTicket(ticket.subject, ticket.body, auth);
+
+// The "[case]" prefix is deterministic code, like the priority table;
+// the title text is the model's case summary — judgment, like labels.
+const title = `[case] ${masked.title}`;
 
 const description = [
   masked.maskedText,
@@ -93,10 +101,14 @@ const description = [
 ].join("\n\n");
 ```
 
-Compare that to the Chapter 0 version, which appended the customer's name, email, and phone under the verbatim body. All three contact fields are simply gone. Engineering gets the symptoms, the plan tier, the severity, and a UUID; anyone who legitimately needs the customer follows the UUID back into the support system, where PII is allowed to live.
+Compare that to the Chapter 0 version, which copied the customer's subject line into the title and appended their name, email, and phone under the verbatim body. All of it is gone. Engineering gets a title that describes the malfunction, the symptoms, the plan tier, the severity, and a UUID; anyone who legitimately needs the customer follows the UUID back into the support system, where PII is allowed to live.
 
 <Aside type="note" title="Why detectedEntities never carries the values">
-The tool's output now reports what it masked, as `{ type, placeholder }` pairs: useful for the agent to summarize, useful for you to eyeball. Notice what the contract refuses to include: the original values. Returning "we masked `900-12-3456`" up the tool chain would hand the PII right back to the agent and its transcript, undoing the whole exercise. The masked things are described only by what kind of thing they were.
+The tool's output now reports what it masked, as `{ type, placeholder }` pairs: useful for the agent to summarize, useful for you to eyeball. Notice what the contract refuses to include: the original values. Returning "we masked `900-12-3456`" up the tool chain would hand the PII right back to the agent and its transcript and undo the whole exercise. The masked things are described only by what kind of thing they were, and the placeholder regex in the schema enforces it.
+</Aside>
+
+<Aside type="caution" title="A model is judging your security control">
+Sit with the irony for a second: Chapter 0's lesson was that an agent's judgment isn't a security control, and this chapter's control is itself a model's judgment. The schema closes part of the gap (the labels, the placeholder format, and the output shape are validated, not requested), but whether `maskedText` actually contains no PII is the model's call, and a sufficiently adversarial ticket body is also a prompt aimed at that model. What makes this acceptable is everything around it: the masking is unconditional server-side code with no parameter to skip it, the input is one customer's own ticket, and the boundary's hard guarantees (who can call the tool, which credentials it gets) come from Keycard, not the model. In production you'd add a deterministic backstop behind the masker, a scan for card numbers, SSN shapes, and key prefixes that fails the escalation if anything survives. Layered like that, the model is the best-effort layer and code is the guarantee, which is the same lesson the policy chapter lands at scope grain.
 </Aside>
 
 <Aside type="tip" title="Why the baseURL is pinned">
@@ -104,20 +116,20 @@ The tool's output now reports what it masked, as `{ type, placeholder }` pairs: 
 </Aside>
 
 <Aside type="note" title="Why Haiku">
-Masking and labeling is a high-volume, low-latency classification job with a tightly constrained output schema, which is exactly the work small models are for. A frontier model would do it too, at several times the latency and cost, with no more room to be right: the schema already pins the output. Right-sizing the model is the same discipline as the priority table, one notch up.
+Masking, titling, and labeling is a high-volume, low-latency job with a tightly constrained output schema, which is exactly the work small models are for. A frontier model would do it too, at several times the latency and cost, with no more room to be right: the schema already pins the output. Right-sizing the model is the same discipline as the priority table, one notch up.
 </Aside>
 
 ## Run it
 
-Restart the server (`npm run dev`), then go re-run the exact prompt that caused the Chapter 0 oh-no moment:
+Restart the server (`npm run dev`), then go re-run the prompt that caused the Chapter 0 oh-no moment:
 
 <AgentPrompt>
-Using the support-escalation tools, look at the open support tickets, then escalate the critical one to engineering with escalate_ticket.
+Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
 </AgentPrompt>
 
-Open the Linear issue your agent links you to. The refund form is still there, but it now reads `Card: [CREDIT_CARD_1]`, `SSN (identity check): [SSN_1]`. The invoice number, the timeline, the customer's actual problem: untouched. The issue arrived with priority **Urgent** (the table) and the label **payments** (the model), and the customer's contact block is nowhere on it.
+Open the Linear issue your agent links you to. The title is new writing, something like `[case] Payment portal processes duplicate charge on timeout retry`: the model's summary of the malfunction, not the customer's subject line. The refund form is still in the body, but it now reads `Card: [CREDIT_CARD_1]`, `SSN (identity check): [SSN_1]`. The invoice number, the timeline, the customer's actual problem: untouched. The issue arrived with priority **Urgent** (the table) and the label **payments** (the model), and the customer's contact block is nowhere on it.
 
-This is the answer to Chapter 0's aside. Your agent's judgment didn't get better; the server stopped relying on it. The masking runs on every escalation, for every caller, whether or not the agent driving the tool noticed anything sensitive, and there is no parameter anyone can pass to skip it.
+This is the answer to Chapter 0's aside. Your agent's judgment didn't get better; the server stopped relying on it. The rewrite runs on every escalation, for every caller, whether or not the agent driving the tool noticed anything sensitive, and there is no parameter anyone can pass to skip it.
 
 ## Two exchanges, one tool call
 
@@ -129,12 +141,12 @@ Chapter 4 put one `credentials:issue` event behind every ticket read. Watch what
 
 2. In [console.keycard.ai](https://console.keycard.ai), open your zone's **Audit Log**.
 
-3. The one tool call produced **two** `credentials:issue` events with the same timestamp: one on **Supabase Database** (reading the ticket) and one on **Anthropic API** (masking it). Open the Anthropic event. Actor Details shows the same two-identity chain you saw in Chapter 4, your application plus you, and the raw data names `https://api.anthropic.com` as the credential provider with the token-exchange grant type.
+3. The one tool call produced **two** `credentials:issue` events moments apart: one on **Supabase Database** (reading the ticket) and one on **Anthropic API** (rewriting it). Open the Anthropic event. Actor Details shows the same two-identity chain you saw in Chapter 4, your application plus you, and the raw data names `https://api.anthropic.com` as the credential provider with the token-exchange grant type.
 
 </Steps>
 
 Every credential the escalation touches is now brokered, attributed, and logged per call. When someone asks "which humans' requests hit the Anthropic API last Tuesday," that's a filter on the audit log, not a forensics project. The one credential still missing from this picture is the Linear key the issue was *posted* with, and that's deliberate: it's the last god key standing, and it's next.
 
 <Checkpoint>
-Escalating a ticket produces a Linear issue whose body carries placeholders where the PII used to be, with the right label and table-derived priority, and no customer contact fields anywhere. The tool's output reports detected entity types and placeholders but never raw values. Your audit log shows two `credentials:issue` events per escalation (Supabase Database and Anthropic API), each attributed to your application acting for you. `.env` gained nothing this chapter; the Anthropic key lives only in the vault.
+Escalating a ticket produces a Linear issue whose title is the model's own `[case]`-prefixed summary of the problem, whose body carries placeholders where the PII used to be, with one to three labels and table-derived priority, and no customer contact fields anywhere. The tool's output reports detected entity types and placeholders but never raw values, and the placeholder format is schema-enforced. Your audit log shows two `credentials:issue` events per escalation (Supabase Database and Anthropic API), each attributed to your application acting for you. `.env` gained nothing this chapter; the Anthropic key lives only in the vault.
 </Checkpoint>

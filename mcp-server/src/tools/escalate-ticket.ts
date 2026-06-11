@@ -21,13 +21,14 @@ const PRIORITY_BY_SEVERITY = {
 /**
  * Register the `escalate_ticket` tool: support → engineering handoff.
  *
- * The ticket body no longer crosses the boundary verbatim. An LLM rewrites
- * it first — PII out, placeholders in — and classifies the issue against the
- * workspace's labels (src/pii.ts). The issue that lands in Linear carries
- * the masked body, non-PII metadata, and the ticket UUID; anyone who
- * legitimately needs the customer's identity follows the UUID back into the
- * support system, where PII is allowed to live. Linear itself still gets
- * the shared god key for one more chapter.
+ * Nothing customer-typed crosses the boundary as-is anymore. An LLM
+ * rewrites the ticket first (src/pii.ts): a fresh engineering-facing
+ * title, the body with PII replaced by placeholders, and labels. The
+ * issue that lands in Linear carries that rewritten content, non-PII
+ * metadata, and the ticket UUID; anyone who legitimately needs the
+ * customer's identity follows the UUID back into the support system,
+ * where PII is allowed to live. Linear itself still gets the shared god
+ * key for one more chapter.
  */
 export function registerEscalateTicket(server: McpServer): void {
   server.registerTool(
@@ -36,9 +37,9 @@ export function registerEscalateTicket(server: McpServer): void {
       title: "Escalate ticket to engineering",
       description:
         "Escalate a customer support ticket to the engineering team by creating a Linear issue from it. " +
-        "The ticket body is masked server-side before posting: PII is replaced with placeholders and the " +
-        "issue is labeled automatically. Use this when a ticket needs an engineering fix rather than a " +
-        "support workaround.",
+        "The escalation is sanitized server-side before posting: the issue gets an engineering-facing " +
+        "title, a body with PII replaced by placeholders, and labels, all generated automatically. Use " +
+        "this when a ticket needs an engineering fix rather than a support workaround.",
       inputSchema: {
         ticketId: z.string().uuid().describe("UUID of the support ticket to escalate"),
       },
@@ -54,8 +55,9 @@ export function registerEscalateTicket(server: McpServer): void {
       },
     },
     async ({ ticketId }, extra) => {
-      // The datastore read inside this tool is a read like any other: it
-      // happens as the caller, so it needs the caller's verified token.
+      // requireBearerAuth verified the caller's token back in Chapter 2.
+      // Both exchanges in this tool — the datastore read and the masking
+      // call — happen as that caller.
       const auth = extra.authInfo;
       if (!auth) {
         throw new Error("Request has no auth info — is requireBearerAuth mounted on /mcp?");
@@ -66,11 +68,13 @@ export function registerEscalateTicket(server: McpServer): void {
         throw new Error(`No support ticket found with id ${ticketId}`);
       }
 
-      // Rewrite the body before it crosses the boundary. Past this line,
+      // Rewrite the ticket before it crosses the boundary. Past this line,
       // nothing downstream ever sees the raw ticket.
-      const masked = await maskTicket(ticket.body, auth);
+      const masked = await maskTicket(ticket.subject, ticket.body, auth);
 
-      const title = `[support-escalation] ${ticket.subject}`;
+      // The "[case]" prefix is deterministic code, like the priority table;
+      // the title text is the model's case summary — judgment, like labels.
+      const title = `[case] ${masked.title}`;
       // Masked body + non-PII metadata + the ticket UUID. The customer's
       // contact fields stay behind in the support system, where they belong.
       const description = [

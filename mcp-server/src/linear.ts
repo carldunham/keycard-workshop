@@ -1,5 +1,5 @@
 /**
- * A minimal Linear client: two GraphQL mutations over plain fetch.
+ * A minimal Linear client: a few GraphQL operations over plain fetch.
  *
  * Credential acquisition is deliberately isolated at the top of each
  * function. Right now it's a shared, over-permissioned personal API key
@@ -56,19 +56,19 @@ export interface CreatedIssue {
  * matches labels by ID, not name, so the LLM's label names (see pii.ts)
  * get translated here, at the last moment before the issue is created.
  */
-export async function getLabelIds(names: readonly string[]): Promise<string[]> {
+export async function getLabelIds(names: string[]): Promise<string[]> {
   const apiKey = requireEnv("LINEAR_API_KEY");
 
   const data = await linearRequest<{
-    issueLabels: { nodes: { id: string; name: string }[] };
+    issueLabels: { nodes: { id: string }[] };
   }>(
     apiKey,
-    `query LabelIds($names: [String!]) {
+    `query LabelIds($names: [String!]!) {
       issueLabels(filter: { name: { in: $names } }) {
-        nodes { id name }
+        nodes { id }
       }
     }`,
-    { names: [...names] },
+    { names },
   );
 
   return data.issueLabels.nodes.map((node) => node.id);
@@ -79,7 +79,7 @@ export async function createIssue(
   title: string,
   description: string,
   priority: number,
-  labelIds: string[] = [],
+  labelIds: string[],
 ): Promise<CreatedIssue> {
   const apiKey = requireEnv("LINEAR_API_KEY");
   const teamId = requireEnv("LINEAR_TEAM_ID");
