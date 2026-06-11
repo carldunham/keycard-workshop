@@ -27,6 +27,10 @@ Re-check the MCP endpoint URL and that the server is actually running. Then chec
 
 The console shows it exactly once, at creation. Nothing is broken: open your application's **Application Credentials** tab, delete the credential, and add a new **Client ID & Secret**. Update both values in `.env` and restart the server.
 
+### Exchanges keep failing even after you fixed the cause
+
+If token exchange failed once (a typo'd `KEYCARD_URL`, a Wi-Fi blip while reaching your zone) and now *every* exchange fails the same way even though the cause is gone, restart the server (`Ctrl+C`, `npm run dev`). The exchange client caches its first discovery attempt for the life of the process, including a failed one. Restarting clears it. As a rule of thumb, restart after any `.env` change anyway; the file is only read at startup.
+
 ### `get_support_tickets` returns empty or errors after the Chapter 4 switch
 
 Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in your zone (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `2_vault-datastore/` folder in the SQL Editor).

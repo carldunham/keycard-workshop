@@ -60,14 +60,14 @@ And notice what's *not* being added: the database credential. `SUPABASE_URL` is 
 <AgentPrompt>
 Add per-request Keycard token exchange for the datastore. Create src/keycard.ts: read KEYCARD_URL, KEYCARD_CLIENT_ID, and KEYCARD_CLIENT_SECRET from the environment (failing clearly if any is missing), construct a single module-level TokenExchangeClient from "@keycardai/oauth" with that issuer and those client credentials, and export an async function exchangeForCredential(subjectToken, resource) that calls exchangeToken with that subjectToken and resource and returns the response's accessToken. Never cache the returned credential.
 
-Then rewrite the internals of src/tickets.ts to read from Supabase instead of data/tickets.json. Keep TicketSchema and Ticket exactly as they are. Read SUPABASE_URL from the environment. Make loadTickets and getTicket async, each taking an AuthInfo parameter (import the type from "@modelcontextprotocol/sdk/server/auth/types.js"). On every call, exchange the caller's bearer token (auth.token) for the Supabase secret key using SUPABASE_URL as the resource, build a client with createClient(SUPABASE_URL, key) passing auth options persistSession: false and autoRefreshToken: false, and query the "tickets" table: order by created_at ascending for the list, .eq("id", ticketId).maybeSingle() for the single lookup, validating rows with TicketSchema.
+Then rewrite the internals of src/tickets.ts to read from Supabase instead of data/tickets.json. Keep TicketSchema and Ticket exactly as they are. Read SUPABASE_URL from the environment. Make loadTickets and getTicket async, each gaining an AuthInfo parameter (import the type from "@modelcontextprotocol/sdk/server/auth/types.js"); getTicket keeps ticketId as its first parameter, with auth second. On every call, exchange the caller's bearer token (auth.token) for the Supabase secret key using SUPABASE_URL as the resource, build a client with createClient(SUPABASE_URL, key) passing auth options persistSession: false and autoRefreshToken: false, and query the "tickets" table: order by created_at ascending for the list, .eq("id", ticketId).maybeSingle() for the single lookup, validating rows with TicketSchema.
 
 Finally update the two tools that read tickets, src/tools/get-tickets.ts and src/tools/escalate-ticket.ts: their handlers receive (args, extra), so take extra.authInfo, fail clearly if it's missing, and pass it to the now-async loadTickets/getTicket calls. Don't change src/linear.ts or src/tools/delete-issue.ts.
 </AgentPrompt>
 
 ## What that produces
 
-`src/keycard.ts` is short, and every line is doing identity work:
+`src/keycard.ts` is short, and every line is doing identity work. (The full file also carries the same small `requireEnv` helper you've seen in every other file; it's omitted here.)
 
 ```ts
 import { TokenExchangeClient } from "@keycardai/oauth";
