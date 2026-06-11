@@ -4,3 +4,4 @@
 # branch (workshop-build); one commit + one cp-* tag per checkpoint.
 cp-0	0_mcp-server
 cp-1	1_keycard-protected
+cp-2	2_vault-datastore

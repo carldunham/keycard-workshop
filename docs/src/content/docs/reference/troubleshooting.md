@@ -4,19 +4,29 @@ description: The errors most likely to bite during the workshop, and how to clea
 ---
 
 :::caution[Draft]
-We'll fill this in with the real failure modes during the PoC build and dry-run.
+Growing as we build and dry-run each chapter. Everything below has been hit (or deliberately provoked) for real.
 :::
 
-A few that we already know will come up:
-
 ### `invalid_target` during token exchange
-The `resource` you requested doesn't exactly match what's registered in your zone. The STS does **exact string matching**, so for the MCP server that means the full URL **including `/mcp`**, and the port has to match your local server.
 
-### 403 on every request
-Your token's scope doesn't match what the server requires. Confirm your client authorizes with `mcp:tools` and that `requiredScopes` matches.
+The `resource` you requested doesn't exactly match what's registered in your zone. Keycard does **exact string matching**, so for the MCP server that means the full URL **including `/mcp`**, and for Supabase it means the project URL with no trailing slash. The port has to match your local server too.
+
+### Tool calls fail with "User consent is required."
+
+Your grant is older than one of the application's dependencies. This happens if a resource was added to the app *after* you signed in: the grant you approved doesn't cover the new resource, so exchanges for it are refused. The fix is to re-run the sign-in from Chapter 3 (in Claude Code, `/mcp` → re-authenticate; for `mcp-remote`, clear its cache under `~/.mcp-auth` and reconnect). The refreshed grant covers the app's current dependency list. If you did Chapter 1 in order, you'll never see this one, because all four resources existed before your first sign-in.
+
+### Anonymous or expired-token calls get `401`
+
+Working as designed; that's Chapter 2 doing its job. If it's *your* authenticated agent getting the 401, its cached token may have expired: trigger the sign-in again and it'll mint a fresh one.
 
 ### Your agent can't see the server
-Re-check the MCP endpoint URL and that you completed the auth flow. A stale OAuth session is a common cause, so sign out and reconnect.
 
-### Keycard says it can't find credentials
-Run the server with `keycard run -- npm start` so vault credentials (and your app client secret) get injected. Running `npm start` bare won't have them.
+Re-check the MCP endpoint URL and that the server is actually running. Then check that something *else* isn't squatting on the port: `lsof -nP -iTCP:8000 -sTCP:LISTEN`. A leftover process from another project can answer on `[::]:8000` while your server holds the IPv4 side (or vice versa), which produces deeply confusing half-working behavior. Kill the stray, restart `npm run dev`.
+
+### You lost the application client secret
+
+The console shows it exactly once, at creation. Nothing is broken: open your application's **Application Credentials** tab, delete the credential, and add a new **Client ID & Secret**. Update both values in `.env` and restart the server.
+
+### `get_support_tickets` returns empty or errors after the Chapter 4 switch
+
+Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in your zone (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `2_vault-datastore/` folder in the SQL Editor).
