@@ -166,9 +166,9 @@ Two independent identity layers, taught together in the Linear chapter:
 - **Keycard delegation:** *on whose behalf* — subject token = the user's bearer; audit reads "agent acted on behalf of {attendee}".
 - **Linear attribution:** *how Linear stamps authorship* — `actor=app` (Linear's recommended pattern for agents) attributes issues to the app's bot identity; `createAsUser` renders "Operator (via App)". `createAsUser` is the **operator's** name, never the customer's (that's masked PII).
 
-`actor=app` is baked into the token at authorization time → it's a **provider setting**: Keycard OAuth provider → Advanced Options → Authorization URL = `https://linear.app/oauth/authorize?actor=app`. Leave "Pass Resource Identifier during authorization" off (Linear ignores RFC 8707).
+`actor=app` is baked into the token at authorization time → it's a **provider setting**: Keycard OAuth provider → Advanced settings → **Authorization Parameters** → `actor` = `app` (structured key/value field, confirmed in the console UI 2026-06-11; supersedes the old workaround of appending `?actor=app` to the Authorization URL, and with it the double-`?` URL-merge hazard). Leave "Pass Resource Identifier during authorization" off (Linear ignores RFC 8707).
 
-**Build-time verifications carried:** (a) Keycard merges its appended OAuth params into the existing query string rather than emitting a double-`?` URL — read the actual redirect at consent time; **fallback `actor=user`** (loses only the attribution rendering; scopes and policy unchanged). (b) `issues:create` alone actually creates an issue.
+**Build-time verifications carried:** (a) confirm the consent-time redirect actually carries `actor=app`; **fallback `actor=user`** (loses only the attribution rendering; scopes and policy unchanged). (b) `issues:create` alone actually creates an issue.
 
 ---
 
@@ -223,7 +223,7 @@ Standard local port **8000** — every attendee's `http://localhost:8000/mcp` ma
 2. **Zone/org** to target for the PoC end-state build — DONE (zone `mdk4bka0rus000vnxnf6pnoat9`, org `y69ol78x446jsfwusze2x5zaar`, prod), **with GitHub OIDC already configured as the zone identity provider** (so the verified Ch.3 agent login already exercised the final IdP flow; attendees set up their own in Ch.1).
 3. **Supabase:** project URL + service role key → vault resource. (Seed SQL provided by the build.)
 4. **Anthropic:** API key → vault resource.
-5. **Linear OAuth app — DONE, shared (2026-06-11):** one Keycard-provided Linear OAuth app for the whole room (supersedes per-attendee apps). Client id/secret live in the internal outline doc only (never in this repo; rotate the secret after the workshop). Scopes `read`, `issues:create`, `write` (`write` must be *available* so delete can request it and the policy can deny it; **no `admin`** — incompatible with `actor=app`). Provider Authorization URL = `https://linear.app/oauth/authorize?actor=app` (set when the resource is created in Ch.1).
+5. **Linear OAuth app — DONE, shared (2026-06-11):** one Keycard-provided Linear OAuth app for the whole room (supersedes per-attendee apps). Client id/secret live in the internal outline doc only (never in this repo; rotate the secret after the workshop). Scopes `read`, `issues:create`, `write` (`write` must be *available* so delete can request it and the policy can deny it; **no `admin`** — incompatible with `actor=app`). Provider Advanced settings → Authorization Parameters → `actor` = `app` (set when the resource is created in Ch.1).
 6. **Application:** dependencies = MCP + Supabase + Anthropic + Linear; provides = MCP only; consent `required` (good teaching; confirm at runthrough).
 7. **Cedar policy** (§7) at the Ch.7 build step.
 
