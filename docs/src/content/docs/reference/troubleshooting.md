@@ -39,6 +39,18 @@ Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault r
 
 The userinfo endpoint answers only tokens carrying OIDC scopes. If the exchange in `getOperatorName` doesn't pass `"openid profile email"` as the scope, the exchange itself succeeds but the userinfo `GET` comes back as a 500 `server_error`, which looks like a zone outage and isn't. The scope string is in the chapter's code; if you hand-wrote `identity.ts`, that's the missing piece.
 
+### `delete_issue` still succeeds after Chapter 7
+
+Two usual causes, in order. First: the new policy set was published but never **activated**. A candidate version decides nothing; check **Policies** → **Policy Sets** and confirm *your* set wears the Active badge, at the version that contains your cap. Second, and sneakier: the cap was written as a `permit` instead of a `forbid`. Cedar allows a request when any permit matches, and `default-app-delegation` permits every on-behalf exchange, so a permit-shaped "cap" sitting next to it never denies anything. Permits can't subtract; the chapter's policy is a `forbid` for exactly this reason.
+
+### Every exchange in the zone is denied after Chapter 7
+
+Your new policy set is missing the platform defaults. Activating a set replaces the previous set wholesale, so a set containing only your cap leaves the zone with no permits at all, and Cedar denies anything no permit allows. Edit your set (create a new version), add `default-user-grants`, `default-app-direct-access`, and `default-app-delegation` alongside `limit-linear-scopes`, publish, and activate.
+
+### Escalation breaks after Chapter 7
+
+The cap is over-matching. Check three things in the policy: the allowlist spells `read` and `issues:create` exactly (`containsAll` compares exact strings); the `containsAll` direction is `[allowlist].containsAll(context.scopes)` (flipping the operands inverts the meaning); and the `resource.identifier` pin is present and exactly `https://api.linear.app`. Without the pin, the forbid also matches your agent's sign-in and userinfo exchanges, which carry OIDC scopes that aren't in the allowlist, and everything denies.
+
 ### `escalate_ticket` fails with "PII masking failed: Not Found" after Chapter 5
 
 The masking call is hitting `https://api.anthropic.com/messages` (no `/v1`), which 404s. The `@ai-sdk/anthropic` provider falls back to an ambient `ANTHROPIC_BASE_URL` environment variable when one is set, and the shell a coding agent launches the server from often sets one without the `/v1` path (Claude Code does). The fix is in the chapter's code: pass the explicit `baseURL` to `createAnthropic`, alongside the exchanged key. If you wrote the chapter by hand and skipped it, that's the line you're missing.

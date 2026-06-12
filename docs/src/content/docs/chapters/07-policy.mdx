@@ -1,12 +1,154 @@
 ---
 title: "Chapter 7: Block overreach with policy"
-description: Write a Keycard policy that caps what the server can ask for, and watch it deny an over-reaching delete live.
+description: Write a zone policy that caps what your server can request for Linear, and watch it deny an over-reaching delete with the receipt in the audit log.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Steps, Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
 
-<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+At the end of Chapter 6 you deleted an issue and the request sailed through, because nothing in your zone refuses anything yet. It's worse than that, actually: the scope on each exchange is *recorded* and *evaluated*, but your zone has no policy with an opinion, so a request for `write` succeeds, and so would a request for `admin`, or for a scope that doesn't exist. Try it sometime: with no policy in the way, the exchange comes back happy. The field your tools have been dutifully filling in since Chapter 6 is a declaration, and so far nobody's reading it.
 
-Delegation got the server asking for the right scopes. Policy makes sure it *can't* ask for more. You'll write a scope-cap policy in Keycard that permits the Linear exchange only when the requested scopes stay within an allowlist (`issues:create` and the OIDC basics).
+This chapter is where somebody starts reading it. You'll write a **scope cap** in [Cedar](https://www.cedarpolicy.com/) (the policy language Keycard zones use), activate it, and re-run the two tool calls from Chapter 6. Escalation still works. The delete gets refused mid-exchange, with an error that names the policy, and the denial lands in your audit log next to all the approvals. No code changes in this chapter; the server you finished in Chapter 6 is the server you take home.
 
-Then you point `delete_issue` at it. The delete needs `write`, which is outside the cap, so the exchange is denied and the audit log shows exactly why. The tool fails closed, on purpose, in front of the room.
+## Where policy actually sits
+
+Keep the mental model from Chapter 6's scope aside: zone policy gates **credential issuance**, the moment your server asks Keycard to exchange the caller's token for a Linear credential. It doesn't sit between your server and Linear's GraphQL endpoint, and it doesn't parse mutations. The lever it reads is the scope your tool requested, which is why the exchange is the enforcement gate, and why the hard-coded scope request in each tool function (`issues:create` to create, `write` to trash) is about to become load-bearing.
+
+## Your zone has been saying yes
+
+Before writing a policy, go look at the ones you didn't know you had.
+
+<Steps>
+
+1. In [console.keycard.ai](https://console.keycard.ai), open **Policies**. The **Policy Sets** tab shows one set marked **Active**: `default-zone-policies`. Every zone ships with it, and it's been deciding every exchange you've run this workshop.
+
+2. Open it. Three platform-managed policies, each small enough to read in one breath:
+
+   - **`default-user-grants`**: `permit (principal is Keycard::User, action, resource);` Users who've granted access can reach resources.
+   - **`default-app-direct-access`**: permits an application when `principal.dependencies.contains(resource)`. That's your Chapter 1 dependency list doing its job as the outer wall.
+   - **`default-app-delegation`**: permits an application `when { context.on_behalf == true }`. Any exchange made on behalf of a signed-in user, for any resource, with any scopes.
+
+</Steps>
+
+Read that last one again, because it explains both why everything has Just Worked and why your audit log's `scopes` field has had no teeth. When `delete_issue` asks for `write`, the delegation permit fires (your app, acting for you, on behalf is true) and Keycard issues the credential exactly as requested. The defaults never look at scopes at all. A zone's defaults are *grants*; what was requested is what gets issued. If you want an upper bound, you have to write the cap yourself.
+
+## Why the cap is a forbid
+
+Your first instinct is probably a permit: "permit Linear exchanges when the scopes stay within `read` and `issues:create`." It reads like a cap. It isn't one, and the reason is the most important Cedar lesson in this workshop: **Cedar allows a request if *any* permit matches it, and permits can't subtract.** Park your narrow permit next to `default-app-delegation` and a `write` request still succeeds, because the broad permit still matches. Your policy just sits there, agreeing extra hard about requests that were already allowed and abstaining on the ones you wanted stopped.
+
+A `forbid` is the other half of the language, and it always wins: one matching forbid overrides every matching permit. So the cap is a forbid wrapped around an allowlist: refuse any Linear exchange whose requested scopes are *not* contained in the list of what this server demonstrably needs.
+
+Notice what the allowlist buys you over the obvious alternative. A blocklist (`forbid` requests for `write`) stops exactly one scope and nothing else: not `admin`, not a typo, not whatever scope Linear ships next year. The allowlist states what the server needs and refuses everything else *by construction*. New over-ask, same denial, no policy edit.
+
+## Write the policy
+
+<Steps>
+
+1. Go to **Policies** → **All policies** → **Create policy**.
+
+2. Name it `limit-linear-scopes`, with a description like `Only permits read and issues:create scopes for Linear API`.
+
+3. The visual builder is fine for simple rules, but this policy reads better as code. Switch the editor to **Cedar** and paste:
+
+   ```cedar
+   @id("linear-scope-cap")
+   forbid (principal, action, resource)
+   when {
+     resource has identifier &&
+     resource.identifier == "https://api.linear.app" &&
+     !(context has scopes && ["read", "issues:create"].containsAll(context.scopes))
+   };
+   ```
+
+4. Click **Validate**. You want to see **Policy is valid** before saving; the console checks the Cedar against your zone's schema. Then create the policy.
+
+</Steps>
+
+Three clauses worth understanding, because together they're the whole design:
+
+- **`resource.identifier == "https://api.linear.app"`** pins the cap to one resource, by the same exact-string identifier your `linear.ts` passes on every exchange. Supabase, Anthropic, and userinfo exchanges never match this policy, so the cap can't accidentally gate them.
+- **`["read", "issues:create"].containsAll(context.scopes)`** is the allowlist test: every requested scope must appear in the list. Requested ⊆ allowed. Getting `containsAll` backwards inverts the meaning entirely, so check the direction twice.
+- **The `!(...)` around it** flips the allowlist test into the forbid's trigger: deny whenever the request *fails* the test. `issues:create` passes and is left alone. `write` fails and trips the forbid. So does `admin`. So does anything else.
+
+<Aside type="note" title="Why no OIDC scopes in the allowlist">
+The userinfo exchange from Chapter 6 requests `openid profile email` on every escalation, and this cap never sees it, because that exchange targets a different resource. Linear's OAuth model has its own scope vocabulary, and OIDC scopes aren't in it; nothing that reaches this policy ever carries them. That's the resource pin earning its keep, and it's the thing to remember if you ever write an *unpinned* scope cap: a forbid like this one without the `resource.identifier` clause would also match your agent's sign-in and userinfo exchanges, which do carry OIDC scopes, and deny all of them. Pin the cap to one resource and the allowlist only has to describe that resource's needs.
+</Aside>
+
+## Activate it
+
+A policy on its own decides nothing. Policies run as part of a **policy set**, exactly one set is active per zone, and activating a new set *replaces* the old one wholesale. That has a sharp implication: your new set needs to carry the three platform defaults along with your cap, because if the cap is the only policy in the active set, there are no permits left and every request in the zone gets denied.
+
+<Steps>
+
+1. Go to **Policies** → **Policy Sets** → **New Policy Set**. Name it something you'll recognize, like `workshop-policy-limit-linear-access`.
+
+2. Use **Add policy...** to add all four: `default-user-grants`, `default-app-direct-access`, `default-app-delegation`, and your new `limit-linear-scopes`. The defaults keep granting what's legitimate; your forbid trims the edge.
+
+3. Click **Publish as Candidate**. Sets are versioned and immutable once published; the candidate is version 1 of yours.
+
+4. Select the new version and click **Activate**. Confirm. The badge moves, and from this moment every exchange in your zone runs through your set.
+
+</Steps>
+
+<Aside type="caution" title="Don't trust the tester for delegated exchanges">
+The policy screens have a **Run Test** panel, and for this kind of policy it will mislead you: it can't reproduce the on-behalf context of a real delegated exchange, so policies that hinge on delegation evaluate differently there than in production. The oracle is a live exchange and the audit log entry it leaves, which is exactly what you're about to produce.
+</Aside>
+
+## Run it
+
+Restart nothing; the server hasn't changed. Re-run the Chapter 0 prompt:
+
+<AgentPrompt>
+Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
+</AgentPrompt>
+
+It works, end to end: masked body, labels, your name on the byline. Five exchanges ran, four of them untouched by your cap (different resources) and the Linear ones requesting `issues:create`, which is inside the allowlist. A correctly scoped cap is invisible to correctly scoped requests.
+
+Now the one you've been waiting for since Chapter 6:
+
+<AgentPrompt>
+Delete the Linear issue you just created with delete_issue.
+</AgentPrompt>
+
+This time the tool fails, and your agent reports an error like this one:
+
+```
+Access denied by policy. Policy set: 20kvagbdm573vckc3xn4d331ag.
+Policy set version: gtomcssloxjnix8nngn5vo8kso.
+Determining policies: 26ppk5lt9cmaslfdbsm1a80q3v::linear-scope-cap.
+```
+
+The IDs are your zone's, but look at the last line: that's the `@id` you wrote into the Cedar twenty minutes ago, coming back through a refused token exchange as the reason. The denial happened at the exchange, before any Linear call; the credential was simply never issued, so there was nothing to trash with. The tool fails closed, and the issue stays in Linear. Leave it there; it's evidence.
+
+And remember the open question from the top of the chapter, the `admin` request that nothing refused? Run it now and it gets this same denial, word for word. So does any scope outside those two. You didn't write a rule about `admin`; the allowlist refuses it by construction.
+
+## Read the denial
+
+<Steps>
+
+1. Open your zone's **Audit Log**. The newest Linear entry stands out: same `credentials:issue` action as every other row, with a failure marker instead of a green check.
+
+2. Open it. **Status: Failure**, and the Actor Details show the same two-identity chain (your application + you) as every successful exchange. Denials get full attribution: *who* was refused matters as much as who was approved.
+
+3. Check the raw data: `"scopes": ["write"]` is the request that tripped the cap, `"error_code": "access_denied"`, and the error message names the policy set, the set version, and `linear-scope-cap` itself. The whole decision is reconstructable from this one event.
+
+4. Scroll up to the escalation's five successful events sitting right above it. Same log, same identity chain, same `scopes` field. One value inside the allowlist, one outside, and the log shows both outcomes side by side.
+
+</Steps>
+
+That's the Chapter 6 payoff completing itself: the requested scope was always recorded, and now it's enforced, audited, and explained in the same place.
+
+## Three layers of least privilege
+
+Step back and look at what's now stacked between an over-reaching agent and a deleted issue:
+
+1. **Linear's own model.** The workshop OAuth app authorizes with `actor=app`, and Linear makes `admin` structurally unavailable to app actors. Permanent deletion was never on the table, no matter what anyone requests. The platform layer.
+2. **Your scope cap.** Anything beyond what the server demonstrably needs is refused at credential issuance, on the record. The zone layer.
+3. **Your code.** Policy operates at scope grain; it can't read a ticket body. `issues:create` is within the cap whether the issue body is masked or raw, which is exactly why the PII rewrite in Chapter 5 lives in the server. Anything finer than a scope is the code's job. The application layer.
+
+No single layer covers the others' blind spots, and none of them needs to. The platform bounds what's possible, policy bounds what's permitted, code handles what's left. That's the full shape of least privilege this workshop has to offer, and you built all three layers yourself.
+
+<Checkpoint>
+Your zone's active policy set is your own: the three platform defaults plus `limit-linear-scopes`, a resource-pinned forbid capping Linear exchanges to `read` and `issues:create`. Escalation runs exactly as it did in Chapter 6, five exchanges and all. `delete_issue` fails closed with an error naming your policy, the denied `write` exchange sits in the audit log with full attribution and the policy reason, and no scope outside the allowlist (including `admin`) can be exchanged for a Linear credential at all. The server code didn't change, and it won't: this was the last moving piece.
+</Checkpoint>
