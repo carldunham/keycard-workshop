@@ -56,8 +56,11 @@ Notice what the allowlist buys you over the obvious alternative. A blocklist (`f
    forbid (principal, action, resource)
    when {
      resource has identifier &&
-     resource.identifier == "https://api.linear.app" &&
-     !(context has scopes && ["read", "issues:create"].containsAll(context.scopes))
+     resource.identifier == "https://api.linear.app"
+   }
+   unless {
+     context has scopes &&
+     ["read", "issues:create"].containsAll(context.scopes)
    };
    ```
 
@@ -65,11 +68,10 @@ Notice what the allowlist buys you over the obvious alternative. A blocklist (`f
 
 </Steps>
 
-Three clauses worth understanding, because together they're the whole design:
+Read it back as a sentence and it says exactly what it does: *forbid Linear exchanges, unless every requested scope is in the allowlist.* The two clauses split the design cleanly:
 
-- **`resource.identifier == "https://api.linear.app"`** pins the cap to one resource, by the same exact-string identifier your `linear.ts` passes on every exchange. Supabase, Anthropic, and userinfo exchanges never match this policy, so the cap can't accidentally gate them.
-- **`["read", "issues:create"].containsAll(context.scopes)`** is the allowlist test: every requested scope must appear in the list. Requested ⊆ allowed. Getting `containsAll` backwards inverts the meaning entirely, so check the direction twice.
-- **The `!(...)` around it** flips the allowlist test into the forbid's trigger: deny whenever the request *fails* the test. `issues:create` passes and is left alone. `write` fails and trips the forbid. So does `admin`. So does anything else.
+- **The `when` clause is the pin.** `resource.identifier == "https://api.linear.app"` scopes the forbid to one resource, by the same exact-string identifier your `linear.ts` passes on every exchange. Supabase, Anthropic, and userinfo exchanges never match this policy, so the cap can't accidentally gate them.
+- **The `unless` clause is the cap.** A policy applies when its `when` conditions hold *and* its `unless` conditions don't, so this forbid fires for any Linear exchange that fails the allowlist test. `["read", "issues:create"].containsAll(context.scopes)` requires every requested scope to appear in the list: requested ⊆ allowed. `issues:create` passes and the forbid stays quiet. `write` fails and trips it. So does `admin`. So does anything else, present or future. (Getting `containsAll` backwards inverts the meaning entirely, so check the direction twice.)
 
 <Aside type="note" title="Why no OIDC scopes in the allowlist">
 The userinfo exchange from Chapter 6 requests `openid profile email` on every escalation, and this cap never sees it, because that exchange targets a different resource. Linear's OAuth model has its own scope vocabulary, and OIDC scopes aren't in it; nothing that reaches this policy ever carries them. That's the resource pin earning its keep, and it's the thing to remember if you ever write an *unpinned* scope cap: a forbid like this one without the `resource.identifier` clause would also match your agent's sign-in and userinfo exchanges, which do carry OIDC scopes, and deny all of them. Pin the cap to one resource and the allowlist only has to describe that resource's needs.
