@@ -29,8 +29,10 @@ function requireEnv(name: string): string {
 const USERINFO_URL = `${requireEnv("KEYCARD_URL")}/openid/connect/userinfo`;
 
 const UserInfoSchema = z.object({
-  name: z.string().optional(),
-  email: z.string().optional(),
+  // nullish, not optional: some identity providers send an explicit null
+  // for a profile field the user never filled in.
+  name: z.string().nullish(),
+  email: z.string().nullish(),
 });
 
 /**
@@ -46,7 +48,9 @@ export async function getOperatorName(auth: AuthInfo): Promise<string> {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!response.ok) {
-    throw new Error(`Userinfo request failed with ${response.status}: ${await response.text()}`);
+    // Status only — the body is whatever the endpoint (or anything in
+    // front of it) returned, and errors thrown here reach the agent.
+    throw new Error(`Userinfo request failed with status ${response.status}`);
   }
 
   const claims = UserInfoSchema.parse(await response.json());
