@@ -36,10 +36,19 @@ const exchangeClient = new TokenExchangeClient(requireEnv("KEYCARD_URL"), {
  * slash or missing path means `invalid_target`, not a fuzzy match.
  *
  * For a vault resource the returned credential IS the stored secret; for an
- * OAuth resource (coming in a later chapter) it's a scoped access token. The
- * call site can't tell the difference, and that's the point.
+ * OAuth resource it's a delegated access token. The call site can't tell
+ * the difference, and that's the point.
+ *
+ * `scope` is what this call is asking permission for, named on the wire
+ * (space-separated). Vault exchanges don't take one; OAuth exchanges should
+ * request exactly what the calling tool needs, no more — the request is
+ * recorded in the audit log and is what zone policy gets to allow or deny.
  */
-export async function exchangeForCredential(subjectToken: string, resource: string): Promise<string> {
-  const response = await exchangeClient.exchangeToken({ subjectToken, resource });
+export async function exchangeForCredential(
+  subjectToken: string,
+  resource: string,
+  scope?: string,
+): Promise<string> {
+  const response = await exchangeClient.exchangeToken({ subjectToken, resource, scope });
   return response.accessToken;
 }

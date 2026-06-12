@@ -13,7 +13,7 @@ The `resource` you requested doesn't exactly match what's registered in your zon
 
 ### Tool calls fail with "User consent is required."
 
-Your grant is older than one of the application's dependencies. This happens if a resource was added to the app *after* you signed in: the grant you approved doesn't cover the new resource, so exchanges for it are refused. The fix is to re-run the sign-in from Chapter 3 (in Claude Code, `/mcp` → re-authenticate; for `mcp-remote`, clear its cache under `~/.mcp-auth` and reconnect). The refreshed grant covers the app's current dependency list. If you did Chapter 1 in order, you'll never see this one, because all four resources existed before your first sign-in.
+Your grant is older than one of the application's dependencies. This happens if a resource was added to the app *after* you signed in: the grant you approved doesn't cover the new resource, so exchanges for it are refused. The fix is to re-run the sign-in from Chapter 3 (in Claude Code, `/mcp` → re-authenticate; for `mcp-remote`, clear its cache under `~/.mcp-auth` and reconnect). The refreshed grant covers the app's current dependency list. If you did Chapter 1 in order, you'll never see this one, because all five dependencies existed before your first sign-in.
 
 ### Anonymous or expired-token calls get `401`
 
@@ -34,6 +34,10 @@ If token exchange failed once (a typo'd `KEYCARD_URL`, a Wi-Fi blip while reachi
 ### `get_support_tickets` returns empty or errors after the Chapter 4 switch
 
 Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in your zone (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `2_vault-datastore/` folder in the SQL Editor).
+
+### Userinfo returns `server_error` after Chapter 6
+
+The userinfo endpoint answers only tokens carrying OIDC scopes. If the exchange in `getOperatorName` doesn't pass `"openid profile email"` as the scope, the exchange itself succeeds but the userinfo `GET` comes back as a 500 `server_error`, which looks like a zone outage and isn't. The scope string is in the chapter's code; if you hand-wrote `identity.ts`, that's the missing piece.
 
 ### `escalate_ticket` fails with "PII masking failed: Not Found" after Chapter 5
 

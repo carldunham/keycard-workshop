@@ -27,8 +27,7 @@ const PRIORITY_BY_SEVERITY = {
  * issue that lands in Linear carries that rewritten content, non-PII
  * metadata, and the ticket UUID; anyone who legitimately needs the
  * customer's identity follows the UUID back into the support system,
- * where PII is allowed to live. Linear itself still gets the shared god
- * key for one more chapter.
+ * where PII is allowed to live.
  */
 export function registerEscalateTicket(server: McpServer): void {
   server.registerTool(
@@ -56,8 +55,8 @@ export function registerEscalateTicket(server: McpServer): void {
     },
     async ({ ticketId }, extra) => {
       // requireBearerAuth verified the caller's token back in Chapter 2.
-      // Both exchanges in this tool — the datastore read and the masking
-      // call — happen as that caller.
+      // Every exchange in this tool — the datastore read, the masking
+      // call, and the Linear posting — happens as that caller.
       const auth = extra.authInfo;
       if (!auth) {
         throw new Error("Request has no auth info — is requireBearerAuth mounted on /mcp?");
@@ -85,8 +84,8 @@ export function registerEscalateTicket(server: McpServer): void {
       ].join("\n\n");
 
       const priority = PRIORITY_BY_SEVERITY[ticket.severity];
-      const labelIds = await getLabelIds(masked.labels);
-      const issue = await createIssue(title, description, priority, labelIds);
+      const labelIds = await getLabelIds(masked.labels, auth);
+      const issue = await createIssue(title, description, priority, labelIds, auth);
 
       const result = {
         ticketId: ticket.id,

@@ -268,6 +268,8 @@ Last step: tell Keycard which resources your application is allowed to ask for. 
 
 2. Add all four: **Workshop MCP Server**, **Supabase Database**, **Anthropic API**, and **Linear API**.
 
+3. Add one more that you didn't create: **OpenID Connect UserInfo**. Every zone ships with it; it's the OIDC endpoint that answers "who is this token's subject?" with profile claims. Chapter 6 uses it to put the escalating person's name on Linear issues. Five dependencies total.
+
 </Steps>
 
 That list is your server's entire blast radius, declared in one place. It can't ask for a credential to anything else, and everything it can ask for is sitting in front of you. When you add the scope-cap policy in Chapter 7, it narrows access *within* this list; the list itself is the outer wall.
@@ -277,5 +279,5 @@ Your server is still the wide-open v1 from Chapter 0. Registering providers, res
 </Aside>
 
 <Checkpoint>
-Your zone signs people in with GitHub (try signing out and back in; you should land on GitHub). It holds four resources: your MCP endpoint at `http://localhost:8000/mcp` on the Zone Provider, Supabase and Anthropic in the vault with their secrets stored, and Linear behind an OAuth provider with `actor=app` set and scopes `read`, `issues:create`, `write`. The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on all four, and its client credentials are sitting in your `.env` waiting for Chapter 4.
+Your zone signs people in with GitHub (try signing out and back in; you should land on GitHub). It holds four resources: your MCP endpoint at `http://localhost:8000/mcp` on the Zone Provider, Supabase and Anthropic in the vault with their secrets stored, and Linear behind an OAuth provider with `actor=app` set and scopes `read`, `issues:create`, `write`. The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on all four plus the prepopulated OpenID Connect UserInfo resource, and its client credentials are sitting in your `.env` waiting for Chapter 4.
 </Checkpoint>

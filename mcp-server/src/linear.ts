@@ -2,15 +2,21 @@
  * A minimal Linear client: a few GraphQL operations over plain fetch.
  *
  * Credential acquisition is deliberately isolated at the top of each
- * function. Right now it's a shared, over-permissioned personal API key
- * pulled from .env. Later in the workshop we swap *only* that part for a
- * per-user, least-privilege token from Keycard; the GraphQL calls below
- * don't change.
+ * function. The shared personal API key that used to live here is gone:
+ * every function now exchanges the caller's token for a delegated Linear
+ * credential, requesting only the scope its one operation needs. The
+ * GraphQL calls themselves never changed.
  */
+import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
+import { getOperatorName } from "./identity.js";
+import { exchangeForCredential } from "./keycard.js";
 
-const LINEAR_GRAPHQL_URL = "https://api.linear.app/graphql";
+// Linear's API origin doubles as the resource identifier registered in your
+// zone — exact string match, like every exchange.
+const LINEAR_API_URL = "https://api.linear.app";
+const LINEAR_GRAPHQL_URL = `${LINEAR_API_URL}/graphql`;
 
-/** Read a required env var, failing with a useful message instead of a cryptic 401 later. */
+/** Read a required env var, failing with a useful message instead of a cryptic error later. */
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -19,14 +25,19 @@ function requireEnv(name: string): string {
   return value;
 }
 
+// Linear team to create escalation issues in. Config, not a credential —
+// the only Linear value left in .env.
+const LINEAR_TEAM_ID = requireEnv("LINEAR_TEAM_ID");
+
 /** POST a GraphQL operation to Linear and return the `data` payload. */
-async function linearRequest<T>(apiKey: string, query: string, variables: Record<string, unknown>): Promise<T> {
+async function linearRequest<T>(accessToken: string, query: string, variables: Record<string, unknown>): Promise<T> {
   const response = await fetch(LINEAR_GRAPHQL_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      // Personal API keys are sent bare (no "Bearer" prefix).
-      Authorization: apiKey,
+      // OAuth access tokens take the Bearer prefix (the old personal API
+      // key was sent bare — that's how Linear tells them apart).
+      Authorization: `Bearer ${accessToken}`,
     },
     body: JSON.stringify({ query, variables }),
   });
@@ -56,13 +67,15 @@ export interface CreatedIssue {
  * matches labels by ID, not name, so the LLM's label names (see pii.ts)
  * get translated here, at the last moment before the issue is created.
  */
-export async function getLabelIds(names: string[]): Promise<string[]> {
-  const apiKey = requireEnv("LINEAR_API_KEY");
+export async function getLabelIds(names: string[], auth: AuthInfo): Promise<string[]> {
+  // This lookup exists only in service of creating an issue, so it asks
+  // for the same thing creating one does.
+  const accessToken = await exchangeForCredential(auth.token, LINEAR_API_URL, "issues:create");
 
   const data = await linearRequest<{
     issueLabels: { nodes: { id: string }[] };
   }>(
-    apiKey,
+    accessToken,
     `query LabelIds($names: [String!]!) {
       issueLabels(filter: { name: { in: $names } }) {
         nodes { id }
@@ -74,27 +87,37 @@ export async function getLabelIds(names: string[]): Promise<string[]> {
   return data.issueLabels.nodes.map((node) => node.id);
 }
 
-/** Create a Linear issue in the workshop team. `priority` is a Linear priority int (0 none, 1 urgent … 4 low). */
+/** Create a Linear issue in the workshop team, attributed to the calling user. `priority` is a Linear priority int (0 none, 1 urgent … 4 low). */
 export async function createIssue(
   title: string,
   description: string,
   priority: number,
   labelIds: string[],
+  auth: AuthInfo,
 ): Promise<CreatedIssue> {
-  const apiKey = requireEnv("LINEAR_API_KEY");
-  const teamId = requireEnv("LINEAR_TEAM_ID");
+  // Two identity layers, resolved side by side: a Linear credential
+  // requested for exactly one thing (issues:create is a sibling of write,
+  // not a subset — creating issues is all this call claims to need, and
+  // the claim is what Keycard records and polices), and the operator's
+  // name for Linear to stamp on the issue.
+  const [accessToken, operatorName] = await Promise.all([
+    exchangeForCredential(auth.token, LINEAR_API_URL, "issues:create"),
+    getOperatorName(auth),
+  ]);
 
   const data = await linearRequest<{
     issueCreate: { success: boolean; issue: CreatedIssue | null };
   }>(
-    apiKey,
+    accessToken,
     `mutation CreateIssue($input: IssueCreateInput!) {
       issueCreate(input: $input) {
         success
         issue { id identifier url }
       }
     }`,
-    { input: { teamId, title, description, priority, labelIds } },
+    // createAsUser renders the author as "<operator> (via <app>)" — the
+    // operator who escalated, never the customer (that's masked PII).
+    { input: { teamId: LINEAR_TEAM_ID, title, description, priority, labelIds, createAsUser: operatorName } },
   );
 
   if (!data.issueCreate.success || !data.issueCreate.issue) {
@@ -103,12 +126,13 @@ export async function createIssue(
   return data.issueCreate.issue;
 }
 
-/** Move a Linear issue to the trash. */
-export async function trashIssue(issueId: string): Promise<void> {
-  const apiKey = requireEnv("LINEAR_API_KEY");
+/** Move a Linear issue to the trash, as the calling user. */
+export async function trashIssue(issueId: string, auth: AuthInfo): Promise<void> {
+  // Trashing is an edit to an existing issue, which is write territory.
+  const accessToken = await exchangeForCredential(auth.token, LINEAR_API_URL, "write");
 
   const data = await linearRequest<{ issueDelete: { success: boolean } }>(
-    apiKey,
+    accessToken,
     `mutation TrashIssue($id: String!) {
       issueDelete(id: $id) {
         success
