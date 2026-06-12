@@ -96,10 +96,10 @@ export async function createIssue(
   auth: AuthInfo,
 ): Promise<CreatedIssue> {
   // Two identity layers, resolved side by side: a Linear credential
-  // requested for exactly one thing (issues:create is a sibling of write,
-  // not a subset — creating issues is all this call claims to need, and
-  // the claim is what Keycard records and polices), and the operator's
-  // name for Linear to stamp on the issue.
+  // scoped to exactly one thing (issues:create is a sibling of write, not
+  // a subset — creating issues is all this call needs, so it's all this
+  // call requests), and the operator's name for Linear to stamp on the
+  // issue.
   const [accessToken, operatorName] = await Promise.all([
     exchangeForCredential(auth.token, LINEAR_API_URL, "issues:create"),
     getOperatorName(auth),
