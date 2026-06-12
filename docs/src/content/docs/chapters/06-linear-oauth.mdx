@@ -1,13 +1,13 @@
 ---
 title: "Chapter 6: Delegate access to Linear"
-description: Replace the shared god key with per-request, per-scope Linear tokens through the workshop OAuth app, and watch your own name appear on the issue.
+description: Replace the shared god key with per-request, per-scope Linear token exchange through the workshop OAuth app, and watch your own name appear on the issue.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-Open your `.env` and look at `LINEAR_API_KEY` one more time. The comment block above it has been making three accusations since Chapter 0: the key is personal (Linear stamps everyone's work as one human), it's over-permissioned (full workspace access for a tool that creates one issue), and it's shared (the same string on every laptop in the room). Chapters 4 and 5 took the other credentials out of `.env`; this chapter takes the last one, and it's the one the whole arc has been aimed at.
+Open your `.env` and look at `LINEAR_API_KEY` one more time. The comment block above it has been making three accusations since Chapter 0: the key is personal (Linear stamps everyone's work as one human), it's over-permissioned (full workspace access for a tool that creates one issue), and it's shared (the same string on every laptop in the room). Chapters 4 and 5 kept their credentials out of `.env` entirely (the Supabase and Anthropic keys were born vaulted); this chapter deletes the only downstream credential `.env` ever held, and it's the one the whole arc has been aimed at.
 
 The replacement is the same move you've now made twice, with one addition. Linear access becomes a per-request token exchange, exactly like Supabase and Anthropic. The addition is **scope**: a vault hands back a static secret and there's nothing to narrow, but Linear is a real OAuth provider, so every exchange can say *what it needs the credential for*. Creating an issue asks for `issues:create`. Trashing one asks for `write`. The request is recorded per call in your audit log, and in Chapter 7 it becomes the thing policy gets to refuse.
 
@@ -35,13 +35,13 @@ One header detail rides along: Linear's personal API keys are sent as a bare `Au
 <AgentPrompt>
 Replace the shared Linear API key with per-request Keycard token exchange, scoped per operation.
 
-In src/keycard.ts, give exchangeForCredential a third optional parameter scope (a string), passed through to exchangeClient.exchangeToken alongside subjectToken and resource. Don't change anything else in the file.
+In src/keycard.ts, give exchangeForCredential a third optional parameter scope (a string), passed through to exchangeClient.exchangeToken alongside subjectToken and resource. Update the function's doc comment to document scope (vault exchanges don't pass one; OAuth exchanges request exactly what the calling tool needs, and the request is recorded in the audit log and evaluated by zone policy) and drop its aside that OAuth resources come in a later chapter, since that chapter is now. Don't change anything else in the file.
 
 Create src/identity.ts. It exports one async function getOperatorName(auth), where auth is AuthInfo from "@modelcontextprotocol/sdk/server/auth/types.js", returning the calling user's display name as a string. Build a module constant USERINFO_URL from the KEYCARD_URL env var (read it with a local requireEnv helper like the other modules have) plus the path "/openid/connect/userinfo"; this is both the zone's userinfo endpoint and the identifier of the prepopulated OpenID Connect UserInfo resource, matched by exact string. In the function: exchange the caller's bearer token (auth.token) for that resource via exchangeForCredential from ./keycard.js, passing the scope string "openid profile email" (userinfo only answers tokens carrying OIDC scopes). Then GET USERINFO_URL with the exchanged token as a Bearer Authorization header, throw a useful error on a non-OK response, validate the JSON body with a zod object of optional string fields name and email, and return name, falling back to email; throw if neither is present.
 
 In src/linear.ts: remove the LINEAR_API_KEY usage entirely. Add a module constant LINEAR_API_URL set to "https://api.linear.app" (it is the resource identifier registered in the zone, exact string match) and derive the GraphQL URL from it by appending "/graphql". Move LINEAR_TEAM_ID to a module-level constant read once with requireEnv. Rename linearRequest's first parameter to accessToken and send it as "Bearer " + accessToken in the Authorization header (the old personal API key was sent bare; OAuth tokens take the Bearer prefix; update the comment). Give getLabelIds, createIssue, and trashIssue a final auth parameter (AuthInfo). At the top of getLabelIds, exchange auth.token for LINEAR_API_URL with scope "issues:create" (the lookup exists only in service of creating an issue, so it asks for the same thing creating one does). At the top of createIssue, resolve two things concurrently with Promise.all: the same "issues:create" exchange, and getOperatorName(auth) from ./identity.js; include createAsUser set to the operator name in the issueCreate input alongside teamId, title, description, priority, and labelIds. At the top of trashIssue, exchange with scope "write" (trashing edits an existing issue, which is write territory).
 
-In src/tools/escalate-ticket.ts, pass the existing auth value to getLabelIds and createIssue. In src/tools/delete-issue.ts, change the handler signature to (args, extra), guard extra.authInfo exactly the way escalate-ticket.ts does, and pass it to trashIssue. No other changes to the tools.
+In src/tools/escalate-ticket.ts, pass the existing auth value to getLabelIds and createIssue, and remove the now-false sentence in the registrar's doc comment saying Linear still gets the shared god key for one more chapter. In src/tools/delete-issue.ts, change the handler signature to (args, extra), guard extra.authInfo exactly the way escalate-ticket.ts does, and pass it to trashIssue. No other changes to the tools.
 
 In .env and .env.example, delete LINEAR_API_KEY and its entire warning comment block. Keep LINEAR_TEAM_ID; it's config, not a credential.
 
@@ -62,7 +62,7 @@ export async function trashIssue(issueId: string, auth: AuthInfo): Promise<void>
     // ... the exact same GraphQL mutation as Chapter 0 ...
 ```
 
-One line changed at the top of the function; the mutation below it never moved. Compare the three exchanges your server now makes for three different resources: Supabase gets no scope (a vault returns the stored secret, whole), Anthropic gets no scope (same), Linear gets `issues:create` or `write` depending on which function is asking. Same `exchangeForCredential` call. The scope parameter is the difference between "give me the credential" and "give me credentials to do exactly this."
+One line changed at the top of the function; the mutation below it never moved. Compare the exchanges your server now makes: Supabase gets no scope (a vault returns the stored secret, whole), Anthropic gets no scope (same), userinfo asks for exactly the OIDC claims it reads, and Linear gets `issues:create` or `write` depending on which function is asking. Same `exchangeForCredential` call every time. The scope parameter is the difference between "give me the credential" and "give me credentials to do exactly this."
 
 And `createIssue` is where the two identity layers land side by side:
 
@@ -82,14 +82,14 @@ For a brokered third-party token, that first job is bounded by what the provider
 </Aside>
 
 <Aside type="note" title="Why your name might be an email">
-Your zone's GitHub sign-in supplies whatever profile GitHub exposes, and not every GitHub account carries a display name. `getOperatorName` returns the profile name when there is one and your email when there isn't, so the issue may read "you@example.com (via Keycard Community Workshop)". That's still the payoff: it's *your* identity on the issue, resolved per request from the zone, not a hardcoded string and not the one human who minted a key in 2024.
+Your zone's GitHub sign-in supplies whatever profile GitHub exposes, and not every GitHub account carries a display name. `getOperatorName` returns the profile name when there is one and your email when there isn't, so the issue may read "you@example.com (via Keycard Community Workshop)". That's still the payoff: it's *your* identity on the issue, resolved per request from the zone, not a hardcoded string and not the one human who minted a key years ago.
 </Aside>
 
 ## Delete the key
 
 Open `.env`, read the warning block one last time, and delete it along with `LINEAR_API_KEY`. Do the same in `.env.example`. `LINEAR_TEAM_ID` stays; knowing which team to file issues in is configuration, not power.
 
-Every claim in that comment block is now structurally false about your server. Personal? Issues are authored by the app's bot identity with the actual operator displayed. Over-permissioned? Each call requests the one scope it needs, on the record. Shared? There is nothing left to share; the only Linear access that exists is minted per request, per caller, and expires on its own.
+Every claim in that comment block is now structurally false about your server. Personal? Issues are authored by the app's bot identity with the actual operator displayed. Over-permissioned? Each call requests the one scope it needs, on the record. Shared? There is nothing left to share; Linear access is brokered per request, attributed per caller in the audit log, and never written down anywhere.
 
 ## Run it
 

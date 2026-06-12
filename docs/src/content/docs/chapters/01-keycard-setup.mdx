@@ -6,7 +6,7 @@ description: Sign up for Keycard and register everything the workshop needs in o
 import { Steps, Aside } from '@astrojs/starlight/components';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-This chapter is all console, no code. The server keeps running exactly as it is. We're going to make one thorough trip through the Keycard console and register everything the rest of the workshop needs: how people sign in to your zone, the four things your server will need credentials for, and the application that represents the server itself.
+This chapter is all console, no code. The server keeps running exactly as it is. We're going to make one thorough trip through the Keycard console and register everything the rest of the workshop needs: how people sign in to your zone, the five things your server will need credentials for, and the application that represents the server itself.
 
 Front-loading this is deliberate. Every chapter after this one changes exactly one thing, and most of those changes are code. When Chapter 4 reaches for a Supabase credential or Chapter 6 swaps in Linear OAuth, the console side will already be waiting, and you'll recognize it, because you built it here and you know what each piece is for.
 
@@ -153,7 +153,7 @@ A zone full of resources needs something on the other side of the relationship: 
 
 A **resource** is anything an agent gets a credential for: your own MCP endpoint, a database, a third-party API. Registering one tells Keycard "credentials for this thing are yours to mint, store, or broker, and yours to govern and audit."
 
-The server touches exactly four, and you'll register all of them now:
+The server touches five. Four you'll register now; the fifth (OpenID Connect UserInfo) ships with every zone, and joins as a dependency at the end of this chapter:
 
 | Resource | Identifier | Credential provider |
 |---|---|---|
@@ -279,5 +279,5 @@ Your server is still the wide-open v1 from Chapter 0. Registering providers, res
 </Aside>
 
 <Checkpoint>
-Your zone signs people in with GitHub (try signing out and back in; you should land on GitHub). It holds four resources: your MCP endpoint at `http://localhost:8000/mcp` on the Zone Provider, Supabase and Anthropic in the vault with their secrets stored, and Linear behind an OAuth provider with `actor=app` set and scopes `read`, `issues:create`, `write`. The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on all four plus the prepopulated OpenID Connect UserInfo resource, and its client credentials are sitting in your `.env` waiting for Chapter 4.
+Your zone signs people in with GitHub (try signing out and back in; you should land on GitHub). It holds your four registered resources: your MCP endpoint at `http://localhost:8000/mcp` on the Zone Provider, Supabase and Anthropic in the vault with their secrets stored, and Linear behind an OAuth provider with `actor=app` set and scopes `read`, `issues:create`, `write`. The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on all four plus the prepopulated OpenID Connect UserInfo resource, and its client credentials are sitting in your `.env` waiting for Chapter 4.
 </Checkpoint>

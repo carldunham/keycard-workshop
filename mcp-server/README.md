@@ -15,7 +15,7 @@ It works. It is also **deliberately insecure** — that's the point. Over the wo
 ## Prerequisites
 
 - Node.js >= 22.9 (the npm scripts use `--env-file-if-exists`, which older Node doesn't have)
-- The shared workshop Linear API key and team ID (provided by the instructor)
+- The shared workshop Linear team ID (provided by the instructor)
 
 ## Setup
 
@@ -35,7 +35,7 @@ This checkpoint is the server as of Chapter 6, so `.env` needs:
 
 Each one is explained in `.env.example`. Without them the server exits at startup with a message telling you what's missing.
 
-No downstream credential lives in `.env` anymore: the Supabase secret API key and the Anthropic API key come from Keycard's vault, and Linear access tokens are minted per request through the shared workshop OAuth app, all exchanged with the caller's own token as the subject.
+No downstream credential lives in `.env` anymore: the Supabase secret API key and the Anthropic API key come from Keycard's vault, and Linear access is brokered per request through the shared workshop OAuth app, all exchanged with the caller's own token as the subject.
 
 If you're running your own Supabase project instead of the workshop's shared one, seed it with `data/seed.sql` first.
 
