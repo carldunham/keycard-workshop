@@ -2,6 +2,7 @@
 # workshop credentials). Keep these in the private Google doc, not the repo.
 WORKSHOP-CONTENT.md
 WORKSHOP-BUILD-PLAN.md
+TEST-RUN-PROMPTS.md
 
 # Dependencies and build output
 node_modules/
