@@ -90,6 +90,16 @@ url = "http://localhost:8000/mcp"
 You connected without signing in, without a token, without anything. The server didn't ask who you are, because it has no way to. That's the first leak, and it's already in play.
 </Aside>
 
+## See what the agent sees
+
+Before driving the tools, ask what's there:
+
+<AgentPrompt>
+List the tools the support-escalation server exposes.
+</AgentPrompt>
+
+Three tools come back: `get_support_tickets`, `escalate_ticket`, and `delete_issue`, each with a description and an input schema. This is MCP tool discovery: your agent sees exactly the surface the server exposes, and nothing else. Those three calls are the entire attack surface we spend the workshop securing.
+
 ## Use it like a support engineer
 
 Now drive it. Ask your agent to look at the queue and escalate the worst ticket.

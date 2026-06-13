@@ -240,7 +240,7 @@ unless {
 | 7 | Policy | **BUILT + verified (2026-06-12, console-only, NO new checkpoint — cp index stays at cp-4).** Scope-cap forbid (§7) in a custom policy set (3 platform defaults + cap). Escalate still works; delete denied at the exchange with the policy named in the error; both visible in audit (the deny as a Failure event w/ full attribution). | console (Cedar) |
 | 8 | Walkthrough | Full run; near-empty `.env` (client creds only); audit log review; WIF deployed demo + "zero secrets in production" story. | — |
 
-(The `docs/` site numbers these 01–09; bodies are written after the PoC works.)
+(The `docs/` site numbers these 00–08; bodies 00–07 are written, 08 is a stub pending the WIF demo build.)
 
 Standard local port **8000** — every attendee's `http://localhost:8000/mcp` matches their registered resource URI exactly (STS does exact-string matching; full path including `/mcp`).
 

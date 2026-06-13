@@ -98,12 +98,12 @@ app.post(
 `requireBearerAuth` does two checks that matter, and skipping either one leaves a hole:
 
 - **`issuers`** rejects any token not signed by your zone. Without it, the middleware would accept any validly-signed JWT from anywhere. (The SDK actually throws if you provide neither a verifier nor `issuers`, precisely so you can't ship that mistake.)
-- **`audiences`** binds the token to *this* resource. Your zone might mint tokens for several resources, Linear, Supabase, your MCP server. A token minted for Linear is a real, valid, signed token from your zone, but it has no business calling your tools. The audience check confirms the token's `aud` claim matches `http://localhost:8000/mcp` before letting it through, so a token meant for one resource can't be replayed against another.
+- **`audiences`** binds the token to *this* resource. Your zone mints tokens for more than one audience: you saw the prepopulated **Events API** and **OpenID Connect UserInfo** resources in Chapter 1, and a busier zone might hold several MCP servers. A token your zone minted for one of those is real, validly signed, and sails through the issuer check, but it has no business calling your tools. The audience check confirms the token's `aud` claim matches `http://localhost:8000/mcp` before letting it through, so a token meant for one resource can't be replayed against another.
 
 Issuer plus audience is the whole security story for this chapter: trust only your zone, and only tokens actually meant for this endpoint.
 
 <Aside type="note" title="Why we advertise a scope but don't enforce it yet">
-You'll notice `scopesSupported: ["mcp:tools"]` in the metadata, but `requireBearerAuth` doesn't list it as a `requiredScopes`. That's deliberate. Advertising the scope tells well-behaved agents what to ask for. Enforcing it would reject any token that arrives without `mcp:tools`, and at this stage we can't guarantee every coding agent requests it. The leak we're closing here, "anyone can call the tools", is fully closed by the issuer and audience checks. Enforcing scopes is a hardening step that makes more sense once agents are actually connecting, which is the next chapter.
+You'll notice `scopesSupported: ["mcp:tools"]` in the metadata, but `requireBearerAuth` doesn't list it as a `requiredScopes`. That's deliberate. Advertising the scope tells well-behaved agents what to ask for. Enforcing it would reject any token that arrives without `mcp:tools`, and at this stage we can't guarantee every coding agent requests it. The leak we're closing here, "anyone can call the tools", is fully closed by the issuer and audience checks. Scope enforcement does arrive in this workshop, but at a different gate: in Chapter 7, zone policy caps which scopes a token exchange may request, governing the resources *behind* this server. The middleware here never ends up needing it.
 </Aside>
 
 ## See it reject anonymous calls

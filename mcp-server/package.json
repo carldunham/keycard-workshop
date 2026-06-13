@@ -1,7 +1,7 @@
 {
   "name": "support-escalation-mcp",
   "version": "0.1.0",
-  "description": "Support-ticket escalation MCP server — the deliberately insecure starting point for the Keycard workshop",
+  "description": "Support-ticket escalation MCP server for the Keycard workshop (reference implementation, secured through Chapter 6)",
   "type": "module",
   "private": true,
   "engines": {
