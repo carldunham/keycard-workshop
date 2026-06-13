@@ -129,7 +129,7 @@ A zone full of resources needs something on the other side of the relationship: 
 
 2. Fill it in:
    - **Application Name:** `Keycard Workshop App`
-   - **Identifier:** `urn:keycard:workshop`. Applications with a user-facing web origin use their URL as the identifier; a backend MCP server has no such origin, so a URN does the job.
+   - **Identifier:** `urn:workshop:client`. Applications with a user-facing web origin use their URL as the identifier; a backend MCP server has no such origin, so a URN does the job. The namespace is yours to choose; just don't squat `urn:keycard:*`, which is reserved for Keycard-managed entities.
    - **Consent:** leave it on **Required**.
 
 3. Create the application, then open its **Application Credentials** tab and click **Add credential**. You'll be offered four ways an application can prove its identity; notice that **Workload Identity** (cloud identity assertion, no secret at all) is one of them, because it comes back at the end of the workshop. For local development, choose **Client ID & Secret**.
