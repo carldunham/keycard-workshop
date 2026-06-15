@@ -16,6 +16,8 @@ dist/
 # not keycard.toml, and it would pin one person's zone/org. Never commit it.
 keycard.toml
 
-# Settings
-.claude/
+# Local Claude Code settings — but DO ship .claude/skills/ (the workshop helper
+# skill must reach attendees on `git clone`, zero install).
+.claude/settings.json
+.claude/settings.local.json
 .vscode/
