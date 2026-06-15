@@ -1,6 +1,6 @@
 ---
 title: "Chapter 6: Delegate access to Linear"
-description: Replace the shared god key with per-request, per-scope Linear token exchange through the workshop OAuth app, and watch your own name appear on the issue.
+description: Replace the shared god key with per-request, per-scope Linear token exchange through your own Linear OAuth app, and watch your own name appear on the issue.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -16,7 +16,7 @@ The replacement is the same move you've now made twice, with one addition. Linea
 The god key collapsed two different questions into one personal credential. Pulling them apart is the actual lesson of this chapter:
 
 - **Keycard delegation: on whose behalf?** Every exchange carries the caller's verified token as the subject. The audit log attributes each credential to your application acting for a specific human. This has been true since Chapter 4, and it's true for Linear now too, unconditionally.
-- **Linear attribution: who does Linear say did it?** The workshop's shared OAuth app was registered with `actor=app` back in Chapter 1, so Linear attributes issues to the app's own bot identity instead of any one human's account. And Linear's API accepts a display name alongside (`createAsUser`), which it renders as the issue's author: *you* (via the app).
+- **Linear attribution: who does Linear say did it?** The Linear OAuth app you registered back in Chapter 1 was set to `actor=app`, so Linear attributes issues to the app's own bot identity instead of any one human's account. And Linear's API accepts a display name alongside (`createAsUser`), which it renders as the issue's author: *you* (via the app).
 
 That second layer needs a name to display, and the caller's token deliberately doesn't carry one (it has an opaque subject ID, which is exactly what a token should carry). So the server asks your zone: the **OpenID Connect UserInfo** resource you wired up as a dependency in Chapter 1 is OIDC's standard "describe this token's subject" endpoint, and the server gets at it the same way it gets at everything else, by exchanging the caller's token for one scoped to it. Identity data is brokered and audited like any other credential.
 
@@ -82,7 +82,7 @@ For a brokered third-party token, that first job is bounded by what the provider
 </Aside>
 
 <Aside type="note" title="Why your name might be an email">
-Your zone's GitHub sign-in supplies whatever profile GitHub exposes, and not every GitHub account carries a display name. `getOperatorName` returns the profile name when there is one and your email when there isn't, so the issue may read "you@example.com (via Keycard Community Workshop)". That's still the payoff: it's *your* identity on the issue, resolved per request from the zone, not a hardcoded string and not the one human who minted a key years ago.
+Your zone's GitHub sign-in supplies whatever profile GitHub exposes, and not every GitHub account carries a display name. `getOperatorName` returns the profile name when there is one and your email when there isn't, so the issue may read "you@example.com (via Your Name OAuth App)". That's still the payoff: it's *your* identity on the issue, resolved per request from the zone, not a hardcoded string and not the one human who minted a key years ago.
 </Aside>
 
 ## Delete the key
@@ -99,7 +99,7 @@ Restart the server (`npm run dev`) and re-run the Chapter 0 prompt one more time
 Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
 </AgentPrompt>
 
-Open the issue. The body is masked, the labels and priority are set, all of that is Chapter 5's work. What's new is the byline under **Activity**: **you (via Keycard Community Workshop)** created the issue. Not the instructor, not whoever minted a key, you, because your token was the subject of every exchange that built this issue. Thirty people in this room can escalate tickets through the same shared OAuth app and Linear will show thirty different names.
+Open the issue. The body is masked, the labels and priority are set, all of that is Chapter 5's work. What's new is the byline under **Activity**: the issue was created by *you*, *via the Linear app you registered in Chapter 1*. Not the instructor, not whoever minted a key, you, because your token was the subject of every exchange that built this issue. Thirty people in this room each registered their own app, and Linear shows thirty different names, the human behind each escalation.
 
 Then clean up after yourself, which is also a test:
 

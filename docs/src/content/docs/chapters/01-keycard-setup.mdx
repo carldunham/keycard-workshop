@@ -162,10 +162,10 @@ The server touches five. Four you'll register now; the fifth (OpenID Connect Use
 | Anthropic API | `https://api.anthropic.com` | Zone Vault Provider |
 | Linear API | `https://api.linear.app` | Linear (auto-provisioned from the catalog) |
 
-Three of these need values from the instructor: the Supabase project URL and its secret API key, an Anthropic API key, and the shared Linear OAuth app's client ID and secret. Grab all four off the board now.
+Two of these come from the instructor: the Supabase project URL and its secret API key, and an Anthropic API key. Grab them off the board now. Linear is the exception, you'll create your own OAuth app for it in a few minutes, so its credentials come from you, not the board.
 
 <Aside type="note" title="Doing this self-paced?">
-Bring your own: a free Supabase project (run `data/seed.sql` from the `2_vault-datastore/` checkpoint folder in its SQL Editor, then create a **secret key** under Settings → API Keys and note the project URL), any Anthropic API key, and your own Linear OAuth application (Linear → Settings → API → OAuth applications; give it your zone's Redirect URL as the callback, and use its client ID and secret where the workshop uses the shared one).
+Bring your own: a free Supabase project (run `data/seed.sql` from the `2_vault-datastore/` checkpoint folder in its SQL Editor, then create a **secret key** under Settings → API Keys and note the project URL) and any Anthropic API key. You'll create the Linear OAuth app yourself either way (next section); if you're not in the shared workshop workspace, just create it in your own.
 </Aside>
 
 ### Your MCP server
@@ -236,17 +236,21 @@ Notice how fast that went the second time. Vault resources are all the same move
 
 Linear is different, and the difference is the point. Supabase and Anthropic only speak static keys, so the vault stores one. Linear speaks OAuth: it can mint *scoped, short-lived, per-user* tokens on demand. So instead of storing a secret that *is* the access, you configure a provider that can *negotiate* access, and Keycard handles the negotiation every time your server needs a token.
 
-Linear is also in Keycard's resource catalog, which makes this the fastest resource of the four:
+Linear is also in Keycard's resource catalog, so the Keycard side is nearly automatic. There's one step the other three didn't need, though: because the OAuth app's callback has to point back at *your* zone, you create the app yourself first, then hand its credentials to the catalog.
 
 <Steps>
 
-1. **Resources** → **Add Resource** → **Explore Resources**, and pick **Linear API** from the catalog. Because the catalog already knows Linear's endpoints, you don't type any URLs this time; compare that with the GitHub provider you assembled by hand earlier.
+1. **Create your Linear OAuth app, in the workshop workspace.** Go to [linear.app/keycard-workshop/settings/api/applications/new](https://linear.app/keycard-workshop/settings/api/applications/new). Set the **Application name** to `<your name> OAuth App` so you can tell yours apart from everyone else's in the shared workspace, and fill in a developer name. For **Callback URLs**, use your zone's **Redirect URL**, the same `https://<your-zone-id>.keycard.cloud/oauth/2/redirect` you gave GitHub earlier. Save, then note the **Client ID** and **Client Secret**.
 
-2. Fill in the **Client ID** and **Client Secret** of the shared workshop Linear OAuth app (from the instructor), and set the scopes: `read`, `issues:create`, and `write`.
+   Everyone's app lives in this one shared workspace, but each points its callback at a different zone, which is exactly why it can't be a single app handed out from the front.
 
-3. Under **Advanced settings**, find **Authorization Parameters** and add one: key `actor`, value `app`. (Leave "Pass Resource Identifier during authorization" off; Linear doesn't use it.)
+2. Back in Keycard: **Resources** → **Add Resource** → **Explore Resources**, and pick **Linear API** from the catalog. Because the catalog already knows Linear's endpoints, you don't type any URLs this time; compare that with the MCP server you assembled by hand earlier.
 
-4. Create it, then look at what appeared: a `Linear API` resource at `https://api.linear.app` *and* a `Linear` provider under **Providers**, provisioned automatically and wired together. Open each and have a look; they're the same two objects you built by hand for GitHub and the MCP server, just assembled for you.
+3. Fill in the **Client ID** and **Client Secret** from the app you just created, and set the scopes: `read`, `issues:create`, and `write`.
+
+4. Under **Advanced settings**, find **Authorization Parameters** and add one: key `actor`, value `app`. (Leave "Pass Resource Identifier during authorization" off; Linear doesn't use it.)
+
+5. Create it, then look at what appeared: a `Linear API` resource at `https://api.linear.app` *and* a `Linear` provider under **Providers**, provisioned automatically and wired together. Open each and have a look; they're the same two objects you built by hand for the MCP server, just assembled for you.
 
 </Steps>
 
