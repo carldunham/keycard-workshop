@@ -4,6 +4,7 @@ WORKSHOP-CONTENT.md
 WORKSHOP-BUILD-PLAN.md
 TEST-RUN-PROMPTS.md
 WORKSHOP-SKILL-SPEC.md
+COLD-TEST-GUIDE.md
 
 # Dependencies and build output
 node_modules/
