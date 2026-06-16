@@ -72,12 +72,12 @@ Look at the `trashIssue` function in `src/linear.ts`:
 ```ts
 // src/linear.ts
 export async function trashIssue(issueId: string, auth: AuthInfo): Promise<void> {
-  // Trashing is an edit to an existing issue, which is write territory.
+  // Trashing is an edit to an existing issue, which is a write operation.
   const accessToken = await exchangeForCredential(auth.token, LINEAR_API_URL, "write");
 
   const data = await linearRequest<{ issueDelete: { success: boolean } }>(
     accessToken,
-    // ... the exact same GraphQL mutation as Chapter 0 ...
+    // ...etc
 ```
 
 Only one line changes at the top of the function. Compare the exchanges your server now makes: Supabase gets no scope (a vault returns the stored secret), Anthropic gets no scope (same), userinfo asks for OIDC identity claims, and Linear gets `read`, `issues:create`, or `write` depending on which tool is called.
@@ -107,7 +107,7 @@ const data = await linearRequest<{
 // src/linear.ts
 const [accessToken, operatorName] = await Promise.all([
   exchangeForCredential(auth.token, LINEAR_API_URL, "issues:create"),
-  getOperatorName(auth),
+  getOperatorName(auth), // inner fn: exchangeForCredential(auth.token, USERINFO_URL, "openid profile email");
 ]);
 ```
 
@@ -121,7 +121,7 @@ The Linear token never reaches your agent. One server function receives and then
 Right now, your agent could use `delete_issue`'s `write` request because you haven't defined a governance policy. In Chapter 7, you'll write one to close this gap.
 </Aside>
 
-## Run it
+## Run the prompt
 
 Restart the MCP server (`npm run dev`) and re-run the Chapter 0 prompt one more time:
 
@@ -129,34 +129,35 @@ Restart the MCP server (`npm run dev`) and re-run the Chapter 0 prompt one more 
 Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
 </AgentPrompt>
 
-Open the issue. The body is masked, the labels and priority are set, all of that is Chapter 5's work. What's new is the byline under **Activity**: the issue was created by *you*, *via the Linear app you registered in Chapter 1*. Not the instructor, not whoever minted a key, you, because your token was the subject of every exchange that built this issue. Thirty people in this room each registered their own app, and Linear shows thirty different names, the human behind each escalation.
+Open the issue. Your work from Chapter 5 still produces an engineering-friendly title, masked PII, and appropriate labels. At the bottom of the issue under **Activity**, you should now see that the issue was created by *you*, *via your Linear OAuth app* (the one you registered in Chapter 1). Your token was the subject of every exchange that built this issue. In the shared Linear workspace, everyone in the room now sees their own name on their issues (instead of `learn@keycard.ai`).
 
-Then clean up after yourself, which is also a test:
+Then clean up after yourself. This is also a test:
 
 <AgentPrompt>
 Delete the Linear issue you just created with delete_issue.
 </AgentPrompt>
 
-It succeeds, and it should: the `write` request is honest, and nothing refuses it yet. Hold that thought for one chapter.
+It succeeds. Nothing prevents the agent from using the `write` scope to delete or modify issues yet. In Chapter 7, you'll write a policy that forbids over-permissive scopes.
 
-<Aside type="caution" title="If the Linear exchange asks for consent">
-The first Linear exchange in a zone can fail with "User consent is required." if your grant predates the resource (or, for self-paced readers, if your zone's provider has never completed Linear's own authorization). The fix is the one from the troubleshooting page: have your agent re-run its OAuth flow (disconnect and reconnect the MCP server); the consent that comes back covers the full dependency set. If you wired everything in Chapter 1 before first connecting your agent, you'll never see this.
-</Aside>
-
-## Five exchanges, one escalation
+## Token exchanges in the audit log
 
 <Steps>
 
-1. In [console.keycard.ai](https://console.keycard.ai), open your zone's **Audit Log** and find the escalation you just ran.
+1. In [console.keycard.ai](https://console.keycard.ai), open your **Audit Log** and find the escalation you just ran.
 
-2. Count the `credentials:issue` events for that one tool call: **Supabase Database** (reading the ticket), **Anthropic API** (rewriting it), **Linear API** twice (resolving label IDs, creating the issue), and **OpenID Connect UserInfo** (resolving your name). Five brokered credentials, none of which exist in your `.env`.
+2. Count the `credentials:issue` events for the `escalate_ticket` tool call: **Supabase Database** (reading the ticket), **Anthropic API** (rewriting it), **Linear API** twice (resolving label IDs, then creating the issue), and **OpenID Connect UserInfo** (looking up your identity). Each exchange is logged and attributed to your Keycard Workshop MCP Client application acting on your behalf.
 
-3. Open one of the Linear events. Actor Details shows the familiar two-identity chain (your application + you), and the raw data now has something the vault events never had: `"scopes": ["issues:create"]`. The delete you ran shows `"scopes": ["write"]` on its own Linear event.
+3. Open one of the Linear API events. Actor Details shows the familiar two-identity chain (your application + you), and the Request information now has something vault events don't: `scopes` that aren't an empty array (`read`, `issues:create`, or `write`).
 
 </Steps>
 
-Chapter 4's audit answer was *who touched what*. The Linear events add *what they claimed to need at the time*. When the Chapter 7 policy starts refusing requests, this is the field it reads, and the denied events will sit in this same log with the same attribution.
+In Chapter 4, the audit log told you *who touched what*. The Linear events add *what scope of access was requested*. You'll use those scopes in Chapter 7 to more granularly control what your agent is allowed to do.
 
 <Checkpoint>
-`LINEAR_API_KEY` is gone from `.env`, and escalation still works end to end. The Linear issue is authored by the workshop app's bot identity with your name (or email) displayed as the operator, the title and body are Chapter 5's masked rewrite, and `delete_issue` still succeeds via an honest `write` request. One escalation now produces five `credentials:issue` events in your audit log, and the two Linear events carry the requested scopes. The only secrets left in `.env` are your application's own client credentials.
+- `LINEAR_API_KEY` is gone from `.env`, and escalation still works end to end. 
+- The Linear issue is authored by your workshop OAuth app with your user identity.
+- The issue title and body are Chapter 5's masked rewrite.
+- `delete_issue` still succeeds via an honest `write` request. 
+- One escalation now produces five `credentials:issue` events in your audit log, and the two Linear events carry the requested scopes.
+- The only secrets left in `.env` are your application's own client credentials.
 </Checkpoint>
