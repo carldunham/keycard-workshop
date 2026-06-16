@@ -126,6 +126,8 @@ Three things just went wrong. None of them stopped the tool from working, which 
 
 <Aside type="tip" title="Clean up after yourself">
 Ask your agent to `delete_issue` the one you just filed (it'll need the issue ID from the escalate response). That trashes it in the shared workspace, and it quietly demonstrates the second leak again: the same god key that created the issue can also delete it.
+
+"Delete" here means **trash** — Linear soft-deletes the issue, so it moves to the workspace trash (recoverable) rather than vanishing. If you still have its URL open, it'll reload with a small "deleted" banner instead of a 404. That's the delete *working*, not failing. (Trash is all this tool can ever do; permanent deletion is a higher-privilege action, and that distinction becomes the whole point of Chapter 7.)
 </Aside>
 
 ## Where we go from here
