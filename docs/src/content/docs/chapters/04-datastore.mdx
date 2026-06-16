@@ -7,31 +7,38 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-So far the tickets have come from a JSON file sitting next to the server. That was fine for getting started, but it dodges a question every real deployment has to answer: when your tools read from an actual database, where does the database credential live?
+So far the tickets have come from a JSON file in a `/data` directory next to the server. That was fine for getting started, but it dodges a question every real deployment has to answer: when your tools read from an actual database, where does the database credential live?
 
-The obvious answer is `.env`, right next to the Linear key. You already know how that story goes, because you read the comment block above that key in Chapter 0: too much power, no idea who's asking, one static secret on thirty laptops. This chapter answers differently. The tickets move to Supabase, and the key that reads them lives in your zone's vault, where the server borrows it for exactly one call at a time.
+The obvious answer is `.env`, alongside the Linear API key. You already know how that story goes, because you read the comment block above that key in Chapter 0: too much power, one static secret on many laptops. Now the tickets move to [Supabase](https://supabase.com), and the key that reads them lives in your zone's vault, where the server borrows it for exactly one call at a time.
 
-This is also the chapter where the identity you established in Chapter 3 starts paying off on every single tool call. By the end, your audit log won't just show that your agent signed in. It'll show every read it performs, as you.
+This chapter, the identity you established in Chapter 3 begins to pay off on every single tool call. By the end, your audit log won't just show that your agent signed in. It'll show every read tool call, on your behalf.
 
-## The shape of the change
+## Vault token exchange
 
-Three small pieces, one idea:
+You'll make three related code changes to implement vault token exchange for the database resource:
 
-- **`src/keycard.ts`** (new) is the server's connection to Keycard: it exchanges the caller's bearer token for a credential for one named resource. This is OAuth 2.0 Token Exchange (RFC 8693), and the SDK does the protocol work.
-- **`src/tickets.ts`** keeps its schema and its two functions, but the internals now query Supabase with a secret API key obtained through that exchange, fresh, on every call.
-- **The two tools that read tickets** pass the caller's verified identity down into the datastore. That's the feature: `loadTickets(auth)` instead of `loadTickets()`. The read happens *as someone*.
+- **`src/keycard.ts`** (new) is the MCP server's connection to Keycard: it exchanges the caller's bearer token for a credential valid for *one* named resource. This is [OAuth 2.0 Token Exchange (RFC 8693)](https://www.rfc-editor.org/info/rfc8693/). The [Keycard SDK](https://github.com/keycardai/typescript-sdk) handles the protocol for you.
+- **`src/tickets.ts`** keeps its schema and existing functions, but the source now queries a Keycard-provided Supabase database with a secret API key obtained through token exchange. The key is *never* cached locally or stored on disk, and is obtained fresh on every call.
+- **The two tools that read tickets** pass the caller's authorized identity to the  datastore. The feature is `loadTickets(auth)` instead of `loadTickets()`.
 
-Notice what doesn't change: `src/linear.ts` and the shared god key are untouched. One variable per chapter. The Linear key's reckoning comes in Chapter 6, and when it does, it'll use the exact `exchangeForCredential` function you're about to write.
+Note that `src/linear.ts` and the shared API key are untouched. This workshop moves one variable per chapter. The Linear key's reckoning comes in Chapter 6, and when it does, it'll use the `exchangeForCredential` function you're about to write.
 
-## Why exchange, and why per request
+## Why exchange per request
 
-The vault resource you registered in Chapter 1 holds the Supabase secret key. Your server could, in theory, fetch it once at startup and keep it in memory. We're deliberately not doing that, and the reason is the audit log.
+The Supabase vault resource you configured in Keycard in Chapter 1 holds the (instructor-provided) Supabase secret key. Your server could, in theory, fetch it once at startup and keep it in memory. We're deliberately *not* doing that, for the obvious reason of security, and the slightly less obvious reason of auditability.
 
-A token exchange takes two inputs: *who is asking* (your application, authenticated with its client credentials) and *on whose behalf* (the caller's bearer token, the one your zone minted when you signed in last chapter). Keycard checks both, records the event, and only then releases the credential. Do that once at startup and the log shows one faceless fetch at boot. Do it per request and every tool call becomes a `credentials:issue` event attributed to the human behind it. Same key, radically different story when something goes wrong and you need to know who read what, when.
+A token exchange takes two inputs: 
 
-The corollary: **never cache what the exchange returns.** Keycard manages the secret's lifecycle (and caches appropriately on its side); your code borrows the value for one call and lets it go out of scope.
+- **who is requesting access**: your MCP server client, authenticated with its client credentials, and 
+- **on whose behalf**: the caller's Keycard-minted bearer token, issued when you signed in last chapter. 
 
-## Install the two new packages
+Keycard checks both, logs the event, and only then releases the credential. Do that once at startup and the audit log shows one authentication event at boot, as you saw last chapter. Now do a token exchange *per request*, and every tool call becomes a `credentials:issue` event attributed to the human user. This is the same key that often lives in an `.env` file, but now when something goes wrong, you can see which entity did what, and when.
+
+<Aside type="caution" title="Never cache the exchange result">
+Keycard manages the vault secret's lifecycle. Your code borrows the value for one call and discards it. Storing it in your code negates the benefit of using a vault with token exchange in the first place.
+</Aside>
+
+## Install two new packages
 
 From inside your working server directory (the same one you've been evolving since Chapter 0):
 
@@ -39,23 +46,27 @@ From inside your working server directory (the same one you've been evolving sin
 npm install @keycardai/oauth @supabase/supabase-js
 ```
 
-`@keycardai/oauth` has the `TokenExchangeClient`; `@supabase/supabase-js` is the Supabase client. (You technically already have `@keycardai/oauth` on disk as a dependency of `@keycardai/mcp`, but we're importing from it directly now, so it gets declared directly. Depending on packages you didn't declare is how upgrades break you.)
+`@keycardai/oauth` contains the `TokenExchangeClient` and `@supabase/supabase-js` is the Supabase client. 
 
-## Add the missing `.env` value
+<Aside type="note">
+You technically already have `@keycardai/oauth` on disk as a dependency of `@keycardai/mcp`, but you're importing from it directly now, so it gets declared directly. Depending on packages you didn't declare is how upgrades break things.
+</Aside>
 
-Your application's credentials are already sitting at the bottom of `.env`; you put them there in Chapter 1, when the console showed them to you the one time it ever would. This is the chapter they're for. They authenticate your *application* to the zone's token endpoint, so Keycard knows which registered app is requesting an exchange. Chapter 2's bearer auth never needed them (verifying incoming tokens only takes the zone's public keys); exchanging tokens does.
+## Add the Supabase URL to `.env`
 
-The one genuinely new value is the Supabase project URL:
+Your MCP client application's credentials are already in `.env` from Chapter 1. Now you'll use them. They authenticate your *application* to the zone's token endpoint, so Keycard knows which registered app is requesting an exchange. Chapter 2's bearer auth didn't need them because verifying incoming tokens only requires Keycard's public keys. Exchanging tokens takes more than that.
+
+The Supabase project URL is not a secret, so you can safely add it to `.env`:
 
 ```sh
-# Where the tickets live (the instructor will give you this). Also the
-# vault resource identifier you registered in Chapter 1 — must match exactly.
-SUPABASE_URL=https://<project-ref>.supabase.co
+# The support database containing the tickets. Also the
+# vault resource identifier you registered in Chapter 1; must match exactly.
+SUPABASE_URL=https://tsfavofmgkbyuujubppe.supabase.co
 ```
 
-And notice what's *not* being added: the database credential. `SUPABASE_URL` is just an address, configuration rather than secret. The secret API key that can actually read the tickets never appears in this file, on your laptop, or in your code.
+You are *not* adding the database credential. `SUPABASE_URL` is just an address; it's configuration rather than secret. The secret API key that can actually read the tickets never appears in this file, on disk, or in your code.
 
-## Make the change
+## Implement token exchange for Supabase
 
 <AgentPrompt>
 Add per-request Keycard token exchange for the datastore. Create src/keycard.ts: read KEYCARD_URL, KEYCARD_CLIENT_ID, and KEYCARD_CLIENT_SECRET from the environment (failing clearly if any is missing), construct a single module-level TokenExchangeClient from "@keycardai/oauth" with that issuer and those client credentials, and export an async function exchangeForCredential(subjectToken, resource) that calls exchangeToken with that subjectToken and resource and returns the response's accessToken. Never cache the returned credential.
@@ -65,11 +76,15 @@ Then rewrite the internals of src/tickets.ts to read from Supabase instead of da
 Finally update the two tools that read tickets, src/tools/get-tickets.ts and src/tools/escalate-ticket.ts: their handlers receive (args, extra), so take extra.authInfo, fail clearly if it's missing, and pass it to the now-async loadTickets/getTicket calls. Don't change src/linear.ts or src/tools/delete-issue.ts.
 </AgentPrompt>
 
-## What that produces
+Observe the changes your agent makes, approve when necessary, then restart the server with `npm run dev`.
 
-`src/keycard.ts` is short, and every line is doing identity work. (The full file also carries the same small `requireEnv` helper you've seen in every other file; it's omitted here.)
+## What the agent builds
+
+`src/keycard.ts` is short and to-the-point. (The full file also contains the same small `requireEnv` helper you've seen in every file; it's omitted here.)
 
 ```ts
+// src/keycard.ts
+
 import { TokenExchangeClient } from "@keycardai/oauth";
 
 const exchangeClient = new TokenExchangeClient(requireEnv("KEYCARD_URL"), {
@@ -83,11 +98,13 @@ export async function exchangeForCredential(subjectToken: string, resource: stri
 }
 ```
 
-The client is constructed once because it holds no secrets worth protecting, only your app's identity and a discovered token endpoint. What must stay per-request is the *call*: `subjectToken` is the caller's bearer, and `resource` names exactly one registered resource. Keycard resolves that resource by exact string match, which is why `SUPABASE_URL` in `.env` has to match the identifier in your zone character for character.
+The exchange client is constructed once with your app's identity and Keycard issuer. However, each tool call is a separate token request: `subjectToken` is the caller's bearer token, and `resource` identifies one registered resource, in this case Supabase. Keycard resolves the resource by exact string match, which is why `SUPABASE_URL` in `.env` has to match the identifier in Keycard character for character.
 
-In `src/tickets.ts`, the heart of it is one small function the two queries share:
+In `src/tickets.ts`, one small function is added:
 
 ```ts
+// src/tickets.ts
+
 async function supabaseForCaller(auth: AuthInfo) {
   const secretKey = await exchangeForCredential(auth.token, SUPABASE_URL);
   return createClient(SUPABASE_URL, secretKey, {
@@ -96,57 +113,80 @@ async function supabaseForCaller(auth: AuthInfo) {
 }
 ```
 
-A fresh client per request, built around a key that never outlives the request. And in the tool handlers, the missing link between Chapter 2 and this one:
+You create a fresh client on each request, built around a key that disappears when the call is done. 
+
+In the tool handlers, the missing link between Chapter 2 and Chapter 4 is `extra.authInfo`:
 
 ```ts
+// src/tools/get-tickets.ts
+
 async ({ ticketId }, extra) => {
   const auth = extra.authInfo;
   // ...
   tickets = await loadTickets(auth);
 ```
 
-`requireBearerAuth` verified the caller's token back in Chapter 2; the MCP SDK has been quietly handing it to every tool handler as `extra.authInfo` ever since. This is the first chapter that uses it. The bearer token your agent presents to call the tool *is* the subject token of the exchange. That's the delegation chain, made of actual tokens.
+`requireBearerAuth` verified the caller's token back in Chapter 2, and the Keycard MCP SDK has been quietly handing it to every tool handler as `extra.authInfo` ever since. Now you are finally using it. The bearer token your agent presents to call the tool *is* the subject token of the exchange. Now you have established the delegation chain with real tokens.
 
-<Aside type="note" title="Why escalate_ticket changed too">
-The prompt touches `escalate-ticket.ts` even though Linear isn't this chapter's variable. That's because escalating starts by *reading the ticket*, and reads now happen as the caller. The Linear half of that tool (the god key, the verbatim PII) is exactly as leaky as it was an hour ago. Chapters 5 and 6 are coming for it.
+<Aside type="note" title="Why escalate_ticket.ts changed too">
+The prompt touches `escalate-ticket.ts` even though Linear isn't this chapter's focus. Escalation starts by *reading the ticket*, and reads now happen as the caller. The Linear half of that tool (the API key, the verbatim PII) is still as risky as it was an hour ago. You'll fix this in Chapters 5 and 6.
 </Aside>
 
-You can delete `data/tickets.json` now; nothing reads it. (Its five tickets live on: `data/seed.sql` in the `2_vault-datastore/` checkpoint folder is the same data as SQL, which is how the workshop's Supabase project was seeded. If you're doing this self-paced with your own Supabase project, run that file in the SQL Editor before continuing.)
+You can delete `tickets.json` from the `data/` folder now because nothing reads it. Its five support tickets are still seedable from `data/seed.sql` in the `2_vault-datastore/` checkpoint folder, which is how the workshop's Supabase project was seeded. If you're doing this self-paced with your own Supabase project, run that `seed.sql` file in your Supabase SQL Editor before continuing.
 
-<Aside type="tip" title="Why the secret key, and not a database connection string">
-Mostly because of how each credential wants to be held. `supabase-js` talks to Supabase over HTTPS, so the secret key is a bearer-style credential that fits a throwaway per-request client; a Postgres connection string wants the opposite, a long-lived connection pool, which is credential caching wearing a different hat. The key is also the smaller blast radius (a scoped data-API credential, not raw SQL to the whole database), and, less glamorously, port 443 works on venue Wi-Fi in ways that 5432 often doesn't. There's an RLS angle too: the tickets table has row-level security enabled with no policies, so the publishable key sees nothing and the secret key (which runs as `service_role` and bypasses RLS) is the *only* way to read it. One sealed table, one vaulted key, one audited path in. And if you're wondering why not OAuth: Supabase's OAuth covers their Management API (creating projects, not querying rows), so the data path here runs on a static secret. Static secrets that something else mints are precisely what vaults are for. (Supabase does also support workload identity federation, so a production deployment can retire this static key entirely; the vaulted key is the right fit for this room.)
+<Aside type="tip" title="Supabase secret key vs. connection string vs. OAuth">
+`supabase-js` talks to Supabase over HTTPS, so the secret key is a bearer-style credential that fits a throwaway per-request client. A Postgres connection string wants a long-lived connection pool, which is credential caching. The key is also the smaller blast radius (a scoped data-API credential, not raw SQL to the whole database). 
+
+**Row-level security (RLS)** should be considered too. The tickets table has RLS enabled with no policies, so the secret key (which runs as `service_role` and bypasses RLS) is the *only* way to read it.
+
+Finally, **why not OAuth**? Different providers support different types of OAuth apps that have different capabilities. Supabase's OAuth *only* covers their Management API (creating projects, not querying rows), so that leaves us with static keys, which are precisely what vaults are for. Supabase also supports workload identity federation, so a production deployment should retire this static key entirely.
 </Aside>
 
-<Aside type="note" title="Vault now, no secrets at all later">
-A vault resource is Keycard storing a secret that some other system minted: Supabase minted this key, Anthropic minted the API key waiting in the next chapter. That's the right tool when the downstream service only speaks static credentials, and it's the right tool for this room: the stronger alternative, **workload identity**, needs an identity issuer registered per zone, and provisioning one for every attendee is exactly the kind of brittle that ruins workshops. In production you'd have only *your* zone, so you'd prefer WIF every time: the running service proves what it is to Keycard cryptographically, and no static secret exists anywhere. You may have noticed the console already offered it when you created your application credential in Chapter 1 (Workload Identity, right above Client ID & Secret). You'll see a deployed, zero-secret variant of this exact server in the final chapter. Local dev keeps exactly one secret pair, and you now know precisely what it's for.
+<Aside type="note" title="Vault in dev, no secrets in prod">
+A **vault** resource is needed when Keycard stores a secret some other system issued: Supabase minted this key, Anthropic minted the API key you'll add in the next chapter. Vault is the right tool when the downstream service requires static credentials, and this workshop uses it because the stronger alternative, **workload identity**, needs every identity issuer registered. Provisioning one workload identity with every attendee's issuer is brittle and risky. 
+
+In a production deployment, you'd only have *your* Keycard issuer, so you should prefer WIF. The running service proves what it is to Keycard cryptographically, and no static secret exists anywhere. You've already seen WIF offered as a credential option for Keycard applications (Workload Identity, right above Client ID & Secret). You'll see a deployed, zero-secret, production version of this exact server in the final chapter. 
+
+Until then, local dev keeps *one* secret (your MCP client application credentials). All other secrets are stored in the vault.
 </Aside>
 
 ## Run it
 
-Restart the server (`npm run dev`), then drive it the same way as always:
+Restart the MCP server (`npm run dev`), then prompt it the same as before:
 
 <AgentPrompt>
 Using the support-escalation tools, list the open support tickets.
 </AgentPrompt>
 
-The same five tickets come back, and that's the point. The tools' contract didn't change; the provenance of every byte did. Each ticket you're looking at was read from Supabase with a key your server held for milliseconds, on the authority of the token your agent got when you signed in.
+The same five tickets come back, as expected. The tool's directive and output didn't change, but its source did. The tickets are now read from Supabase with a key your server held for milliseconds, on the authority of the token your agent got when you signed in.
 
-## Watch yourself in the audit log, per call
+## See token exchange in the audit log
 
-Chapter 3 ended with a promise: the sign-in was in the audit log, the tool calls weren't yet. Collect on that now.
+Chapter 3 ended with a promise: authentication was in the audit log, but per-call tool authorizations weren't. Now they are. Make some tool calls. Afterwards, you'll review the audit log.
+
+<AgentPrompt>
+  List all open support tickets with their IDs.
+</AgentPrompt>
+
+Review what your agent tells you about where the tickets are now being read from. Then run another prompt:
+
+<AgentPrompt>
+  Show me support ticket ID 3f9a2b1c-7d4e-4a8b-9c6f-1e2d3a4b5c6d.
+</AgentPrompt>
 
 <Steps>
 
-1. Make a couple of tool calls: list the tickets, then fetch one by ID.
+1. Go to [console.keycard.ai](https://console.keycard.ai) and click **Audit Log**.
 
-2. Go to [console.keycard.ai](https://console.keycard.ai), open your zone, and click **Audit Log**.
-
-3. You'll see a **`credentials:issue`** event on your **Supabase Database** resource *for each call you just made*. Open one. The **Actor Details** show a two-identity chain again, but look closely: this time it's your **application and you**. In Chapter 3 the chain was your agent's client acting for you at sign-in; here it's the Keycard Workshop App exchanging *your* token for the database key. The raw data confirms it: `grant_type: urn:ietf:params:oauth:grant-type:token-exchange`, with the Supabase project URL as the credential provider.
+2. You'll see a **`credentials:issue`** event on your **Supabase Database** resource *for each tool call you just made*. Open one. The **Actor Details** show a two-identity chain again, but this time it's your **MCP application and you**. In Chapter 3 the authentication chain was your local coding agent acting on your behalf (you can still review it in the audit log for a refresher). This time, it's the Keycard Workshop MCP Client exchanging *your* token for the database key. The raw **Request Information** shows `grant_type: urn:ietf:params:oauth:grant-type:token-exchange`, with the Supabase project URL as the credential provider.
 
 </Steps>
 
-Line those events up against Chapter 0. Back then, thirty people reading tickets through this server would have produced nothing: no log, no identity, no way to ask "who read the ticket with the SSN in it?" Now every read is an event that names the resource, the application, the agent, and the person. You didn't add logging code to get this; it falls out of routing credential acquisition through your zone.
+Back in Chapter 0, everyone simultaneously reading tickets through this MCP server produced nothing: no log, no identity, and no way to ask "who read the ticket with the SSN in it?" Now the audit log tells the full story: the resource, the application, the agent, and the user.
 
 <Checkpoint>
-`get_support_tickets` returns the five tickets from Supabase, `.env` contains your app's client credentials and the Supabase URL but no database key, and your zone's audit log shows one `credentials:issue` event on the Supabase resource per tool call, each carrying the two-identity chain that names you. The local JSON file is gone, and so is the question of where the database credential lives.
+- `get_support_tickets` returns the five tickets from Supabase.
+- `.env` contains your app's client credentials and the Supabase URL but no database key.
+- Keycard's audit log shows one `credentials:issue` event on the Supabase resource per tool call, each carrying the two-identity chain that names you.
+- The local JSON file is gone.
 </Checkpoint>
