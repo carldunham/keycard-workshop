@@ -6,9 +6,9 @@ description: Sign up for Keycard and register everything the workshop needs in o
 import { Steps, Aside } from '@astrojs/starlight/components';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-This chapter is all console, no code. The server keeps running exactly as it is. We're going to make one thorough trip through the Keycard console and register everything the rest of the workshop needs: how people sign in to your zone, the five things your server will need credentials for, and the application that represents the server itself.
+This chapter is all Keycard console, no code. The MCP server keeps running exactly as it is. You'll make one thorough trip through the Keycard console and register everything the rest of the workshop needs: how people sign in, the resources your server will need credentials for, and the application that represents the server itself.
 
-Front-loading this is deliberate. Every chapter after this one changes exactly one thing, and most of those changes are code. When Chapter 4 reaches for a Supabase credential or Chapter 6 swaps in Linear OAuth, the console side will already be waiting, and you'll recognize it, because you built it here and you know what each piece is for.
+Every chapter after this changes exactly one thing in the codebase. When Chapter 4 requires a Supabase credential or Chapter 6 swaps an API key for Linear OAuth, the console will be ready to go. You'll see the authorization story come together, because you configured it here and you know what each piece is for.
 
 You don't need to memorize any Keycard concepts up front. We'll define each piece as we create it.
 
@@ -18,29 +18,31 @@ You don't need to memorize any Keycard concepts up front. We'll define each piec
 
 1. Go to [console.keycard.ai](https://console.keycard.ai) and create an account with your GitHub login.
 
-2. You land in a **zone**. A zone is your isolated slice of Keycard: it has its own sign-in, its own resources and applications, its own policies, and its own audit log. Everything you build today lives in this one zone.
+2. You land in your **Default Zone**. A zone is your isolated slice of Keycard with its own security boundary: it has its own sign-in, resources, applications, policies, and audit log. Everything you build today lives in this default zone.
 
 </Steps>
 
 ## Take the tour
 
-Your zone isn't empty. Before adding anything, it's worth thirty seconds in the sidebar to see what's already there, because the prepopulated entries quietly demonstrate every concept you're about to use.
-
-- **Providers** holds two entries: the **Zone Provider** and the **Zone Vault Provider**. A provider is anything that can produce a credential. The Zone Provider is your zone's own token service: it mints and verifies tokens for resources you build yourself. The Zone Vault Provider is your zone's secret store: it holds static secrets (API keys) and releases them on request. You'll point resources at both today, and you'll add two more providers of your own.
-
-- **Resources** already lists two: the **Events API** and **OpenID Connect UserInfo**. These are your zone's *own* endpoints, and Keycard registers them the same way you'll register everything else. Even the platform's own APIs play by the resource rules: if an agent wants a token for them, they have to be registered and governed. That's a good sign.
+Your Keycard console isn't empty. Before adding anything, explore what's already there. The prepopulated entities demonstrate every concept you're about to use.
 
 - **Applications** has the **Keycard CLI**, marked *Keycard provided*. Applications are the things that *do the accessing*; the CLI is one Keycard ships so its own command-line tool can act inside your zone.
 
+- **Resources** already lists two: the **Events API** and **OpenID Connect UserInfo**. These are your zone's *own* endpoints, and Keycard registers them the same way you'll register everything else. Even the platform's own APIs play by the resource rules: if an agent wants a token for them, they have to be registered and governed. That's a good sign.
+
+- **Policies** contains one default policy set that allows everything. You'll add a second one in Chapter 7 that locks everything down, and then you'll edit the first one to open just the holes you need, so it's worth noting that policies are additive, with forbids overriding allows: if any policy forbids a request, it's rejected, and if all policies allow it, it's allowed. The default "allow all" policy is just a starting point.
+
+- **Providers** holds two items: the **Zone Provider** and the **Zone Vault Provider**. A provider is anything that can produce a credential. The Zone Provider is your zone's own token service: it mints and verifies tokens for resources you build yourself. The Zone Vault Provider is your zone's secret store: it holds static secrets (API keys) and releases them on request. You'll point resources at both today, and you'll add two more providers of your own.
+
 - Under **Activity**, you'll find **Sessions**, **Users**, and the **Audit Log**. Users shows everyone who has signed into your zone along with their **grants** (the approvals they've given; you'll create your first one in Chapter 3). The audit log is empty-ish now. It will not stay that way, and watching it fill up is half this workshop's payoff.
 
-## Grab your zone's two URLs
+## Grab your Keycard URLs
 
 <Steps>
 
-1. Click **Zone Settings**. Copy your **Zone ID**, and note your **Organization ID** while you're here.
+1. Click **Configuration**. Note your **Zone ID** and **Organization ID** while you're here.
 
-2. Your zone is also an OAuth issuer, and its **Issuer URL** follows from the Zone ID:
+2. Keycard is also an OAuth issuer, and its **Issuer URL** follows from the Zone ID:
 
    ```
    https://<your-zone-id>.keycard.cloud
@@ -84,11 +86,11 @@ Same console object, same OAuth choreography, two different roles. The first is 
 
 </Steps>
 
-### Register it as a provider in Keycard
+### Register GitHub as a login provider in Keycard
 
 <Steps>
 
-1. Back in the console, go to **Providers** → **Add Provider**.
+1. Back in the [Keycard console](https://console.keycard.cloud), go to **Providers** → **Add Provider**.
 
 2. Fill in the basics:
    - **Name:** `GitHub Login`
@@ -103,15 +105,17 @@ Same console object, same OAuth choreography, two different roles. The first is 
 
 </Steps>
 
-<Aside type="note" title="Why we typed those URLs by hand">
-With a full OIDC identity provider (Okta, Google, Microsoft), the issuer URL is all you'd enter. OIDC is an identity layer on top of OAuth 2.0, and one of the things it standardizes is *discovery*: a well-known metadata document where the provider publishes its own endpoints, so Keycard can look the rest up. GitHub's user login is plain OAuth 2.0 without that discovery document, so we hand Keycard the authorize and token endpoints explicitly. Same flow, just no self-describing metadata. Your agent benefits from the discovery side of this in Chapter 3, when it reads *your zone's* metadata to figure out how to log in, entirely on its own.
+<Aside type="note" title="Why we used Advanced options">
+With a full OpenID Connect identity provider (Okta, Google, Microsoft), the issuer URL is all you'd enter. OIDC is an identity layer on top of OAuth 2.0, and one of the things it standardizes is *discovery*: a well-known metadata document where the provider publishes its own endpoints, so Keycard can look the rest up. 
+
+GitHub's user login is plain OAuth 2.0 without discovery, so we have to tell Keycard the authorize and token endpoints explicitly. Your agent benefits from the discovery side of this in Chapter 3, when it reads *your zone's* metadata to figure out how to log in, all on its own.
 </Aside>
 
-### Make it the zone's sign-in
+### Set GitHub as the zone sign-in
 
 <Steps>
 
-1. Go to **Zone Settings** and scroll to **Zone sign in configuration**.
+1. Go to **Configuration** and scroll to **Zone sign in configuration**.
 
 2. Enable **Use an external Identity Provider**, choose **GitHub Login**, and save.
 
@@ -119,17 +123,23 @@ With a full OIDC identity provider (Okta, Google, Microsoft), the issuer URL is 
 
 From this point on, signing into your zone means signing in with GitHub. The GitHub account you use is the identity that will appear in your audit log for the rest of the workshop, so when the log later says an agent acted on someone's behalf, "someone" is a real, named GitHub user: you.
 
-## Create the application
+## Create the Keycard application
 
-A zone full of resources needs something on the other side of the relationship: the thing doing the accessing. That's an **application**, and your MCP server is one. The application is your server's identity in Keycard. It's what authenticates to the zone when the server exchanges tokens, what users grant access to, and what policies constrain.
+When we have a collection of resources, something needs to access them. That's an **application**, and your MCP server is one. The application is your MCP server's identity in Keycard. It's what authenticates to the zone when the server exchanges tokens, what users grant access to, and what policies constrain.
+
+<Aside type="note" title="Agents can also be applications">
+If you build your own custom agent that runs outside the MCP server, it gets its own application too. The Keycard CLI is an example of this: it's an agent that can act on your behalf in Keycard, and it has its own application and credentials to prove who it is. 
+
+In this chapter, we're only building the MCP server application, which will be accessed by your local coding agent.
+</Aside>
 
 <Steps>
 
-1. Go to **Applications** → **Add Application**.
+1. Go to **Applications** → **Add Application** → **Add Manually**.
 
-2. Fill it in:
-   - **Application Name:** `Keycard Workshop App`
-   - **Identifier:** `urn:workshop:client`. Applications with a user-facing web origin use their URL as the identifier; a backend MCP server has no such origin, so a URN does the job. The namespace is yours to choose; just don't squat `urn:keycard:*`, which is reserved for Keycard-managed entities.
+2. Configure the app:
+   - **Application Name:** `Keycard Workshop MCP Client`
+   - **Identifier:** `urn:workshop:mcp:client`. Applications with a user-facing web origin use their URL as the identifier; a backend MCP server has no such origin, so a URN does the job. The namespace is yours to choose; just don't squat `urn:keycard:*`, which is reserved for Keycard-managed entities.
    - **Consent:** leave it on **Required**.
 
 3. Create the application, then open its **Application Credentials** tab and click **Add credential**. You'll be offered four ways an application can prove its identity; notice that **Workload Identity** (cloud identity assertion, no secret at all) is one of them, because it comes back at the end of the workshop. For local development, choose **Client ID & Secret**.
@@ -146,12 +156,18 @@ A zone full of resources needs something on the other side of the relationship: 
 </Steps>
 
 <Aside type="note" title="Consent: required vs. implicit">
-**Required** means the first time an agent connects on your behalf, you have to explicitly approve what it's asking for, in your browser, before any token is minted. **Implicit** skips that screen. We want the screen: that approval moment is the front door of the whole delegation story, and you'll walk through it deliberately in Chapter 3.
+**Required** means the first time an agent connects on your behalf, you have to explicitly approve what it's asking for, in your browser, before any token is minted. **Implicit** skips that screen. We want the consent dialog because your (the user's) approval builds the delegation story, and you'll walk through it deliberately in Chapter 3.
+</Aside>
+
+<Aside type="tip" title="Workload Identity vs. Client ID & Secret">
+The client secret is the only secret that remains on disk in this workshop. In production, use Workload Identity Federation (WIF). Workload identity is more secure because it has no long-lived secret to leak and uses short-lived, cryptographically verified tokens. However, its security comes from the deployment platform, which verifies the software environment and attests to its trusted state. 
+
+Since we aren't deploying our MCP server in this workshop, we must use client ID and secret for local dev. When deploying, choose workload identity instead of client credentials and configure it in your deployment environment. We'll touch on WIF again much later.
 </Aside>
 
 ## Register the four resources
 
-A **resource** is anything an agent gets a credential for: your own MCP endpoint, a database, a third-party API. Registering one tells Keycard "credentials for this thing are yours to mint, store, or broker, and yours to govern and audit."
+A **resource** is anything an agent gets a credential for: your own MCP server, a database, or a third-party service. Registering the resource tells Keycard "you will mint, store, broker, govern, and audit credentials for this entity."
 
 The server touches five. Four you'll register now; the fifth (OpenID Connect UserInfo) ships with every zone, and joins as a dependency at the end of this chapter:
 
@@ -162,19 +178,19 @@ The server touches five. Four you'll register now; the fifth (OpenID Connect Use
 | Anthropic API | `https://api.anthropic.com` | Zone Vault Provider |
 | Linear API | `https://api.linear.app` | Linear (auto-provisioned from the catalog) |
 
-Two of these come from the instructor: the Supabase project URL and its secret API key, and an Anthropic API key. Grab them off the board now. Linear is the exception, you'll create your own OAuth app for it in a few minutes, so its credentials come from you, not the board.
+Two of these come from the instructor: the Supabase project URL with its secret API key, and an Anthropic API key. You'll create your _own_ OAuth app for Linear shortly.
 
-<Aside type="note" title="Doing this self-paced?">
-Bring your own: a free Supabase project (run `data/seed.sql` from the `2_vault-datastore/` checkpoint folder in its SQL Editor, then create a **secret key** under Settings → API Keys and note the project URL) and any Anthropic API key. You'll create the Linear OAuth app yourself either way (next section); if you're not in the shared workshop workspace, just create it in your own.
+<Aside type="note" title="Bring your own resources">
+You can also use your own free [Supabase](https://supabase.com/dashboard) project (run `data/seed.sql` from the `2_vault-datastore/` checkpoint folder in its SQL Editor, then create a **secret key** under Settings → API Keys and note the project URL) and your own Anthropic API key. You'll create the Linear OAuth app yourself either way (next section), but if you're not in the [shared workshop workspace](https://linear.app/keycard-workshop/), you can use your own Linear workspace.
 </Aside>
 
 ### Your MCP server
 
 <Steps>
 
-1. Go to **Resources** → **Add Resource** → **Add Manually**. (You'll meet the other option, the resource catalog, when we get to Linear.)
+1. Go to **Resources** → **Add Resource** → **Add Manually**. (You'll use the resource catalog for Linear later.)
 
-2. Set **Resource Name** to `Workshop MCP Server` and the **Identifier** to your endpoint, including the `/mcp` path:
+2. Set **Resource Name** to `Workshop MCP Server` and the **Identifier** to your MCP endpoint, including the `/mcp` path:
 
    ```
    http://localhost:8000/mcp
@@ -182,39 +198,47 @@ Bring your own: a free Supabase project (run `data/seed.sql` from the `2_vault-d
 
    This exact string matters. When your server verifies a token in Chapter 2, it checks that the token's audience matches this identifier, and Keycard compares it as an exact string. `http://localhost:8000` without the path, or with a trailing slash, will not match. Type it exactly as above.
 
-3. Set **Provided by Application** to **Keycard Workshop App**. Your application *provides* this resource: the MCP endpoint is the part of your server that other things get tokens *for*, and the application is the server. This is the only resource today that gets a provider-by; the other three are external services your app merely uses.
+3. Set **Provided by Application** to `Keycard Workshop MCP Client`. Your application *provides* this resource: the MCP endpoint is the part of your server that clients get tokens to access, and the application is the server. This is the only resource today that gets a provided-by; the other three are external services your app merely uses.
 
 4. Set the **Credential Provider** to the **Zone Provider**, and create the resource.
 
-   <Aside type="caution" title="This one trips people up">
-   Your zone offers several credential providers, and it's easy to pick the wrong one here. Your MCP server is *your own* endpoint, so the zone itself issues and verifies its tokens. That's the Zone Provider. If you point this resource at a third-party OAuth provider (like the Linear one you'll create shortly), Keycard tries to run *that* provider's login flow for your own server, and token issuance breaks in confusing ways. Zone Provider for things you build; third-party providers only for the third parties' own APIs.
+   <Aside type="caution" title="Zone Credential Providers">
+   Your zone offers several credential providers, and it's easy to pick the wrong one here. Your MCP server is *your own* endpoint, so Keycard itself issues and verifies its tokens. That's the Zone Provider. 
+   
+   If you point your own custom resource at a third-party OAuth provider (like GitHub Login or the Linear provider you'll create shortly), Keycard tries to run *that* provider's login flow for your own server, and token issuance breaks in confusing ways. Use the Zone Provider for things you build, and use third-party providers only for the third parties' own APIs.
+
+   The Zone Vault Provider is for static secrets, and we'll use it next.
    </Aside>
 
 </Steps>
 
 ### Supabase, in the vault
 
-The support tickets are moving to a Supabase database in Chapter 4, and reading them takes a credential: the project's **secret API key** (the `sb_secret_…` kind; Supabase's older guides call its predecessor the service-role key). That key is exactly the kind of secret that usually ends up in `.env`. Instead, it goes in your zone's vault, and in Chapter 4 your server will obtain it per request, with every retrieval audited. You're registering the resource and storing the secret now; the code catches up later.
+The support tickets are moving from a static JSON file to a Supabase database in Chapter 4, and reading them requires a credential: the project's **secret API key** (the `sb_secret_…`; Supabase's older guides call its predecessor the service-role key). That key is exactly the kind of secret that usually ends up in `.env`. Instead, it goes in your zone's vault, and in Chapter 4 your server will obtain it per request, with every retrieval audited. You're registering the resource and storing the secret now; the code catches up later.
 
 <Steps>
 
 1. **Resources** → **Add Resource** → **Add Manually**. Name it `Supabase Database`, and set the **Identifier** to the workshop's Supabase project URL:
 
    ```
-   https://<project-ref>.supabase.co
+   https://db.tsfavofmgkbyuujubppe.supabase.co
    ```
 
    The same exactness rule applies: in Chapter 4 this identifier doubles as the `SUPABASE_URL` your server queries and names in its exchange requests, so the strings have to match.
 
 2. Set the **Credential Provider** to the **Zone Vault Provider** and create the resource.
 
-3. Open the resource's **Credentials** tab and click **Add credential**. Name it `SUPABASE_SECRET_KEY` and paste the secret key as the value. The vault stores it encrypted; from here on, nothing and nobody sees it except an authorized, audited exchange.
+3. Open the resource's **Credentials** tab and click **Add credential**. Name it `SUPABASE_SECRET_KEY` and paste the secret key (provided by workshop instructors) in the Token field. The vault stores it encrypted; from here on, nothing and nobody sees it except an authorized, audited exchange.
 
 </Steps>
 
+<Aside type="tip" title="Third party resources are not provided by our application">
+Remember, the MCP server is the only resource "provided by" the application. Downstream third party resources aren't served by the app. They could be used by any client, not just our server.
+</Aside>
+
 ### Anthropic, in the vault
 
-Same pattern, second secret. In Chapter 5 the server starts calling Anthropic to mask PII before it crosses into Linear, and the API key for that is another static secret that will never see `.env`.
+You'll add the instructor-provided Anthropic API key to the Keycard vault as well. In Chapter 5 the server needs an LLM to mask PII before it crosses into Linear. The Anthropic API key is another static secret that will never be stored on disk.
 
 <Steps>
 
@@ -226,62 +250,71 @@ Same pattern, second secret. In Chapter 5 the server starts calling Anthropic to
 
 2. Credential Provider: **Zone Vault Provider**. Create it.
 
-3. On the **Credentials** tab, add a credential named `ANTHROPIC_API_KEY` with the key as its value.
+3. On the **Credentials** tab, add a credential named `ANTHROPIC_API_KEY` with the instructor-provided API key as the Token value.
 
 </Steps>
 
-Notice how fast that went the second time. Vault resources are all the same move: register the address, store the secret behind it.
+<Aside type="note" title="Anthropic API key will be deleted after the workshop">
+The Anthropic API key is a temporary, limited key created just for this workshop. It will be deleted afterward. If you want to keep playing with the code after the workshop, sign up for your own free [Anthropic](https://platform.claude.com/) account and create a new API key to replace ours in the vault.
+
+If you have your own Anthropic API key, you can use it for the workshop now.
+</Aside>
 
 ### Linear, behind OAuth
 
-Linear is different, and the difference is the point. Supabase and Anthropic only speak static keys, so the vault stores one. Linear speaks OAuth: it can mint *scoped, short-lived, per-user* tokens on demand. So instead of storing a secret that *is* the access, you configure a provider that can *negotiate* access, and Keycard handles the negotiation every time your server needs a token.
+You'll set up Linear differently, using OAuth 2.0. Supabase and Anthropic only use static keys for API access, so the vault is the appropriate place to store them. The Linear API supports OAuth 2.0: it can mint *scoped, short-lived, per-user* tokens on demand. So instead of storing a static key, you configure a provider that can *negotiate* access, and Keycard handles the negotiation every time your server needs a token.
 
-Linear is also in Keycard's resource catalog, so the Keycard side is nearly automatic. There's one step the other three didn't need, though: because the OAuth app's callback has to point back at *your* zone, you create the app yourself first, then hand its credentials to the catalog.
+Linear is also in Keycard's resource catalog, so the Keycard configuration is mostly automatic. However, you *do* need to create and configure a Linear OAuth app first.
 
 <Steps>
 
-1. **Create your Linear OAuth app, in the workshop workspace.** Go to [linear.app/keycard-workshop/settings/api/applications/new](https://linear.app/keycard-workshop/settings/api/applications/new). Set the **Application name** to `<your name> OAuth App` so you can tell yours apart from everyone else's in the shared workspace, and fill in a developer name. For **Callback URLs**, use your zone's **Redirect URL**, the same `https://<your-zone-id>.keycard.cloud/oauth/2/redirect` you gave GitHub earlier. Save, then note the **Client ID** and **Client Secret**.
+1. **Create your Linear OAuth app in the workshop workspace.** Go to [linear.app/keycard-workshop/settings/api/applications/new](https://linear.app/keycard-workshop/settings/api/applications/new). Set the **Application name** to `<your name> OAuth App` so you can tell yours apart from everyone else's in the shared workspace, and fill in a developer name. 
 
-   Everyone's app lives in this one shared workspace, but each points its callback at a different zone, which is exactly why it can't be a single app handed out from the front.
+   In the **Callback URLs** field, paste your Keycard **Redirect URL**, the same `https://<your-zone-id>.keycard.cloud/oauth/2/redirect` you gave GitHub earlier. Save, then note the **Client ID** and **Client Secret**.
 
-2. Back in Keycard: **Resources** → **Add Resource** → **Explore Resources**, and pick **Linear API** from the catalog. Because the catalog already knows Linear's endpoints, you don't type any URLs this time; compare that with the MCP server you assembled by hand earlier.
+   Everyone's app lives in one Linear workspace, but each has a different ID and authorizes access from a different Keycard zone. Later, we'll see just how important identity delegation is in a shared space.
 
-3. Fill in the **Client ID** and **Client Secret** from the app you just created, and set the scopes: `read`, `issues:create`, and `write`.
+2. Back in Keycard: **Resources** → **Add Resource** → **Explore Resources**, and pick **Linear API** from the catalog. Because the catalog already knows Linear's endpoints, most of the configuration is done for you.
 
-4. Under **Advanced settings**, find **Authorization Parameters** and add one: key `actor`, value `app`. (Leave "Pass Resource Identifier during authorization" off; Linear doesn't use it.)
+3. Fill in the **Client ID** and **Client Secret** from the Linear OAuth app you just created, and set the scopes: `read`, `write`, (both pre-filled) and `issues:create`. Click Add Linear API. Verify your new Linear API resource has appeared in the resource list.
 
-5. Create it, then look at what appeared: a `Linear API` resource at `https://api.linear.app` *and* a `Linear` provider under **Providers**, provisioned automatically and wired together. Open each and have a look; they're the same two objects you built by hand for the MCP server, just assembled for you.
+4. Now go to **Providers**. A new Linear provider was automatically provisioned for you. Click it, then open **Advanced options**, find **Authorization Parameters**, click "Add parameter", and add: key `actor`, value `app`. Save changes.
 
 </Steps>
 
-<Aside type="note" title="What actor=app buys you, two chapters early">
-That one parameter tells Linear to authorize the OAuth app as an *agent actor*: issues it creates get attributed to the app's identity, with the delegating human displayed alongside ("Operator (via App)"). It's Linear's own recommended pattern for agents, and it has a sharp edge we'll lean on later: an `actor=app` token can never hold Linear's `admin` scope, so permanent deletion is structurally off the table no matter what anyone requests. You set it here because it's baked in at authorization time; you'll see it pay off in Chapter 6.
+<Aside type="note" title="What is actor=app?">
+The `actor=app` parameter tells Linear to authorize the OAuth app as an *agent actor*: issues it creates get attributed to the app's identity, with the delegating human displayed alongside ("User (via App)"). It's Linear's recommended pattern for agents. You'll see it again in Chapter 6.
 </Aside>
 
-<Aside type="note" title="Why write is on that list when the whole point is least privilege">
-Because a scope has to be *available* before a policy can *deny* it. `issues:create` is what escalation actually needs (it's a sibling of `write` in Linear's model, not a subset). `write` is what the delete tool will ask for, and in Chapter 7 you'll write a policy that refuses it. Watching a real request get denied teaches more than never being able to make the request at all.
+<Aside type="caution" title="Login (OpenID Connect) vs. OAuth providers">
+Linear does not provide identity with their OAuth apps, only API access. If you set your zone sign in configuration to the Linear provider, no one would be able to sign in, because Linear's OAuth app doesn't return user info. That's why we use GitHub Login for authentication and Linear OAuth for API authorization. The two roles are different, and not every provider can do both.
 </Aside>
 
 ## Wire up the dependencies
 
-Last step: tell Keycard which resources your application is allowed to ask for. An application **provides** its own endpoints and **depends on** everything it accesses, including those same endpoints. Dependencies are the app's reach; without one, no credential for that resource gets issued to it, full stop.
+Now that your resources are configured, tell Keycard your application is allowed to ask for them. An application **provides** its own endpoints and **depends on** everything it accesses, including those same endpoints. Without a dependency, no credential for that resource can be issued for it.
 
 <Steps>
 
-1. Open **Applications** → **Keycard Workshop App** → **Dependencies** → **Add dependency**.
+1. Open **Applications** → **Keycard Workshop MCP Client** → **Dependencies** → **Add dependency**.
 
-2. Add all four: **Workshop MCP Server**, **Supabase Database**, **Anthropic API**, and **Linear API**.
+2. Check all four resources: **Anthropic API**, **Linear API**, **Supabase Database**, and **Workshop MCP Server**.
 
-3. Add one more that you didn't create: **OpenID Connect UserInfo**. Every zone ships with it; it's the OIDC endpoint that answers "who is this token's subject?" with profile claims. Chapter 6 uses it to put the escalating person's name on Linear issues. Five dependencies total.
+3. In addition, select **OpenID Connect UserInfo**. Keycard provides this OIDC endpoint for user identity information. Chapter 6 uses it to put the human's name on Linear issues. Click Connect (5).
 
 </Steps>
 
-That list is your server's entire blast radius, declared in one place. It can't ask for a credential to anything else, and everything it can ask for is sitting in front of you. When you add the scope-cap policy in Chapter 7, it narrows access *within* this list; the list itself is the outer wall.
+The dependency list is your MCP server's entire blast radius. It can request credentials for these resources, and no others. When you add policy in Chapter 7, you'll learn how to further restrict access *within* these providers.
 
-<Aside type="note" title="Why nothing broke yet">
-Your server is still the wide-open v1 from Chapter 0. Registering providers, resources, and an application doesn't touch the running code. What you've done is describe, to Keycard, what your server *is*, who its people are, and what it should be able to reach. Chapter 2 is where the server starts checking in with your zone on every request, and every chapter after that cashes in another piece of what you just built.
+<Aside type="note" title="Nothing has changed on the MCP server yet">
+Your MCP server is still in its initial, insecure state. You've configured Keycard, describing what your server *is*, who its people are, and what it should be able to access. In Chapter 2, you will add the Keycard SDK to your MCP server.
 </Aside>
 
 <Checkpoint>
-Your zone signs people in with GitHub (try signing out and back in; you should land on GitHub). It holds your four registered resources: your MCP endpoint at `http://localhost:8000/mcp` on the Zone Provider, Supabase and Anthropic in the vault with their secrets stored, and Linear behind an OAuth provider with `actor=app` set and scopes `read`, `issues:create`, `write`. The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on all four plus the prepopulated OpenID Connect UserInfo resource, and its client credentials are sitting in your `.env` waiting for Chapter 4.
+- Your Keycard zone signs people in with GitHub.
+- Keycard has 4 new registered resources: 
+   - your MCP endpoint at `http://localhost:8000/mcp` on the Zone Provider,
+   - Supabase and Anthropic API with keys stored in the vault, and
+   - Linear API authorized by an OAuth provider with `actor=app` set and scopes `read`, `issues:create`, `write`. 
+- The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on five resources (including the prepopulated OpenID Connect UserInfo resource), and its client credentials are sitting in your `.env` waiting for Chapter 4.
 </Checkpoint>

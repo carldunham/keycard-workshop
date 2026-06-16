@@ -1,5 +1,5 @@
 ---
-title: "Chapter 0: Clone the insecure v1"
+title: "Chapter 0: Clone the insecure MCP server"
 description: Get the support-escalation MCP server running, drive it with your coding agent, and see exactly how it leaks.
 ---
 
@@ -7,13 +7,11 @@ import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-Before we secure anything, we need something to secure. This chapter gets the server running, connects your coding agent to it, and walks you through using it the way a support engineer would. By the end you'll have filed a real Linear issue, and you'll have seen the three leaks we spend the rest of the workshop closing.
-
-No Keycard yet. That's the point. We start from the world most MCP servers actually ship in.
+Before we secure anything, we need something *to* secure. This chapter gets the Support Escalation MCP server running, connects your coding agent to it, and walks you through using it the way a support engineer would. Your agent will file a real Linear issue, and you'll see the three security leaks we spend the rest of the workshop closing with Keycard.
 
 ## Set up the server
 
-You already cloned the repo in the [prerequisites](/prerequisites/). **`0_mcp-server/` is where you'll work for the entire workshop** — it's your copy of the server, and you'll evolve it in place, one chapter at a time. The other numbered folders (`1_keycard-protected/` and up) are read-only reference snapshots of each later checkpoint; you never edit them, they're just there to compare against or recover from. So everything from here on happens in `0_mcp-server/`.
+You already cloned the repo in the [prerequisites](/prerequisites/). **`0_mcp-server/` is where you'll work for the entire workshop**. Use this folder as your copy of the MCP server, and you'll build on it each chapter. The other numbered folders (`1_keycard-protected/` and up) are reference snapshots of each workshop checkpoint; you should never edit them, they're just there to compare or recover from if you get off track. Everything from here on happens in `0_mcp-server/`.
 
 <Steps>
 
@@ -30,7 +28,7 @@ You already cloned the repo in the [prerequisites](/prerequisites/). **`0_mcp-se
    cp .env.example .env
    ```
 
-   You'll see a shared `LINEAR_API_KEY` and a `LINEAR_TEAM_ID`. The instructor will give you both. Paste them in. Read the comment above the key while you're there: it spells out, in advance, the three things wrong with shipping access this way. We'll feel each of them firsthand in a few minutes.
+   You'll see an empty `LINEAR_API_KEY` variable. The instructor will provide the API key. Read the comment above the key while you're there: it spells out the three things wrong with shipping access this way. We'll feel each of them firsthand in a few minutes (and you may have already felt them yourself in the wild).
 
 3. Start the server:
 
@@ -38,17 +36,17 @@ You already cloned the repo in the [prerequisites](/prerequisites/). **`0_mcp-se
    npm run dev
    ```
 
-   It comes up on `http://localhost:8000/mcp`. Leave it running.
+   It serves on `http://localhost:8000/mcp`. There is no web interface, it's just an API. Leave it running.
 
 </Steps>
 
-<Aside type="note" title="The key is real, and so is the workspace">
-That Linear key talks to a shared workshop workspace. Anything you escalate actually shows up there. The customer data in the tickets is fake (you'll spot the `.example` emails and test card numbers), but treat the *flow* as real, because the leaks are.
+<Aside type="note" title="Real API key, real risks">
+The provided Linear API key accesses a shared workshop workspace. Anything you (or your agent) does with your MCP server actually shows up there. The customer support ticket data is fake, but the flow and the risks are real. You're going to feel it during the workshop.
 </Aside>
 
 ## Connect your coding agent
 
-The server speaks MCP over HTTP. Point your agent at the endpoint.
+The MCP server uses HTTP. Connect your agent.
 
 <Tabs syncKey="agent">
 <TabItem label="Claude Code">
@@ -60,7 +58,7 @@ claude mcp add --transport http support-escalation http://localhost:8000/mcp
 </TabItem>
 <TabItem label="Claude Desktop">
 
-Claude Desktop only launches stdio servers, so bridge to the HTTP endpoint with `mcp-remote`. Add this to `claude_desktop_config.json`, then fully quit and reopen the app:
+Claude Desktop only launches stdio servers, so you bridge to the HTTP endpoint with `mcp-remote`. Add this to `claude_desktop_config.json`, then fully quit and reopen the app:
 
 ```json
 {
@@ -86,54 +84,59 @@ url = "http://localhost:8000/mcp"
 </TabItem>
 </Tabs>
 
-<Aside type="caution" title="Notice what you didn't do">
-You connected without signing in, without a token, without anything. The server didn't ask who you are, because it has no way to. That's the first leak, and it's already in play.
+<Aside type="caution" title="Access without authentication">
+You just connected to the MCP server without credentials or a login. The server didn't ask who you are, because it has no way to. Completely unrestricted MCP server access is the first leak.
 </Aside>
 
 ## See what the agent sees
 
-Before driving the tools, ask what's there:
+First, ask your agent what tools are available:
 
 <AgentPrompt>
 List the tools the support-escalation server exposes.
 </AgentPrompt>
 
-Three tools come back: `get_support_tickets`, `escalate_ticket`, and `delete_issue`, each with a description and an input schema. This is MCP tool discovery: your agent sees exactly the surface the server exposes, and nothing else. Those three calls are the entire attack surface we spend the workshop securing.
+Three tools are listed: `get_support_tickets`, `escalate_ticket`, and `delete_issue`. This is MCP tool discovery: your agent sees the surface the server exposes, and nothing else. Those three calls are the entire attack surface you'll secure over the course of the workshop.
 
 ## Use it like a support engineer
 
-Now drive it. Ask your agent to look at the queue and escalate the worst ticket.
+Now test drive the MCP server. Ask your agent to look at the support queue and escalate the most critical ticket.
 
 <AgentPrompt>
 Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
 </AgentPrompt>
 
-Your agent calls `get_support_tickets`, reads five tickets, picks the critical double-charge one, and calls `escalate_ticket`. A new issue appears in the shared Linear workspace. Open the link it gives you.
+Your agent calls `get_support_tickets`, reads five tickets, picks the critical double-charge one, and calls `escalate_ticket`. It creates a new issue in the shared Linear workspace. Open the link it gives you.
 
 <Aside type="note" title="If your agent hesitates before escalating">
-Some agents notice the sensitive data in that ticket and warn you, or offer to redact it first. Tell it to go ahead. Then notice what just happened: the agent *couldn't* redact anything even if you wanted it to. `escalate_ticket` accepts only a ticket ID, and the server builds the issue body itself, verbatim. An agent's good judgment isn't a security control; the data crosses the boundary on the server's terms, so the fix has to live server-side. We get there in Chapter 5.
+Some agents notice the sensitive data in that ticket and warn you, or offer to redact it first. Tell it to go ahead. Then notice what just happened: the agent *couldn't* redact anything even if you wanted it to. `escalate_ticket` only accepts a ticket ID, and the server then builds the issue content exactly as written. 
+
+An agent's good judgment isn't a security control. Data crosses the boundary on the *MCP server's* terms, so the fix has to live server-side. You'll build this in Chapter 5.
 </Aside>
 
-## Now look at what leaked
+## Now assess the lack of security
 
-Three things just went wrong. None of them stopped the tool from working, which is exactly why they're easy to ship and easy to miss.
+Three things just went wrong.
 
-**The endpoint is wide open.** Anyone who can reach `localhost:8000` can call every tool. There's no bearer token, no sign-in, no notion of identity. In production this is an MCP server on the internet that anyone can drive.
+1. **The endpoint is completely unsecured.** Anyone who can reach `localhost:8000` can call every tool. There's no bearer token, no sign-in, no concept of identity (user, agent, or otherwise). In production, this is an MCP server on the internet that anyone can drive.
 
-**One shared key does everything, as nobody in particular.** Every escalation in this room is created by the same Linear key. Linear stamps the issue as that key's owner, not as you, so the audit trail can't tell which of thirty people filed it. And the key is full-access: `escalate_ticket` only needs to create one issue, but it runs with the power to read, edit, and delete anything in the workspace.
+2. **One shared key does everything, with no accountability.** Every escalation in this room is created by the same Linear key. Linear knows "an API key owner" created the issue, but it has no way to trace back to a specific user. Even if there was an audit trail, it wouldn't be able to tell which of you accessed the API. And the key is a kitchen sink: `escalate_ticket` only needs to create one issue, but it holds the power to read, edit, and delete anything in the workspace at the agent's discretion.
 
-**The customer's PII crossed the boundary in the clear.** Look at the issue body. The ticket was copied in verbatim, so a customer's SSN and card number are now sitting in engineering's tracker, which is supposed to never hold them. Nothing masked it, because nothing in this version knows it should.
+3. **The customer's PII crossed the boundary in the clear.** Look at the issue content. The ticket was copied in verbatim, so a customer's SSN and card number are now sitting in engineering's issue tracker. Nothing masked PII, because nothing in this version of the MCP server knows it should.
 
 <Aside type="tip" title="Clean up after yourself">
-Ask your agent to `delete_issue` the one you just filed (it'll need the issue ID from the escalate response). That trashes it in the shared workspace, and it quietly demonstrates the second leak again: the same god key that created the issue can also delete it.
+Ask your agent to `delete_issue` the issue you just filed (it'll need the issue ID from the escalate response). That trashes it in the shared workspace, and demonstrates the danger of API keys again: the same credential that created the issue can also delete it at will.
 
-"Delete" here means **trash** — Linear soft-deletes the issue, so it moves to the workspace trash (recoverable) rather than vanishing. If you still have its URL open, it'll reload with a small "deleted" banner instead of a 404. That's the delete *working*, not failing. (Trash is all this tool can ever do; permanent deletion is a higher-privilege action, and that distinction becomes the whole point of Chapter 7.)
+"Delete" here means **trash**. Linear soft-deletes the issue, so it moves to the workspace trash (recoverable) rather than vanishing. If you still have the issue open, it'll reload with a small "deleted" banner instead of a 404. Trash is all this tool can ever do; permanent deletion is a higher-privilege action, which is covered in Chapter 7.
 </Aside>
 
-## Where we go from here
+## What's next?
 
-Each of the next chapters closes one of these gaps, in order, changing one thing at a time so you always know which fix did what. We'll put real authentication in front of `/mcp`, give every call a verifiable identity, move every secret into a vault, swap the shared key for per-user delegated access to Linear, mask the PII with an LLM, and finally write a policy that refuses to let `delete_issue` overreach.
+Each of the next chapters closes one of these security gaps, addressing one thing at a time so you always know which fix did what. We'll put real authentication in front of `/mcp`, give every tool call a verifiable identity, move secrets into a vault, swap the shared Linear API key for per-user delegated access, mask the PII with an LLM, and finally write a policy that refuses to let `delete_issue` overreach.
 
 <Checkpoint>
-Your agent is connected to the server, `get_support_tickets` returns the five tickets, and you've filed (and ideally trashed) a Linear issue in the shared workspace. You can point to all three leaks in the issue you created.
+- Your agent is connected to the server.
+- `get_support_tickets` returns the five tickets.
+- You've filed (and ideally trashed) a Linear issue in the shared workspace. 
+- You can point to all three security risks in the issue you created.
 </Checkpoint>
