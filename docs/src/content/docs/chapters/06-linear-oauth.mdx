@@ -56,7 +56,7 @@ In src/keycard.ts, give exchangeForCredential a third optional parameter scope (
 
 Create src/identity.ts. It exports one async function getOperatorName(auth), where auth is AuthInfo from "@modelcontextprotocol/sdk/server/auth/types.js", returning the calling user's display name as a string. Build a module constant USERINFO_URL from the KEYCARD_URL env var (read it with a local requireEnv helper like the other modules have) plus the path "/openid/connect/userinfo"; this is both the zone's userinfo endpoint and the identifier of the prepopulated OpenID Connect UserInfo resource, matched by exact string. In the function: exchange the caller's bearer token (auth.token) for that resource via exchangeForCredential from ./keycard.js, passing the scope string "openid profile email" (userinfo only answers tokens carrying OIDC scopes). Then GET USERINFO_URL with the exchanged token as a Bearer Authorization header, throw a useful error on a non-OK response, validate the JSON body with a zod object of nullish (optional-or-null) string fields name and email (some providers send an explicit null for profile fields they don't have, and plain optional would reject it), and return name, falling back to email; throw if neither is present.
 
-In src/linear.ts: remove the LINEAR_API_KEY usage entirely. Add a module constant LINEAR_API_URL set to "https://api.linear.app" (it is the resource identifier registered in the zone, exact string match) and derive the GraphQL URL from it by appending "/graphql". Move LINEAR_TEAM_ID to a module-level constant read once with requireEnv. Rename linearRequest's first parameter to accessToken and send it as "Bearer " + accessToken in the Authorization header (the old personal API key was sent bare; OAuth tokens take the Bearer prefix; update the comment). Give getLabelIds, createIssue, and trashIssue a final auth parameter (AuthInfo). At the top of getLabelIds, exchange auth.token for LINEAR_API_URL with scope "read" (the lookup is a read, so it requests the read scope — the narrowest Linear scope that authorizes the labels query; there is no labels-only scope). At the top of createIssue, resolve two things concurrently with Promise.all: an "issues:create" exchange (creating the issue), and getOperatorName(auth) from ./identity.js; include createAsUser set to the operator name in the issueCreate input alongside teamId, title, description, priority, and labelIds. At the top of trashIssue, exchange with scope "write" (trashing edits an existing issue, which is write territory).
+In src/linear.ts: remove the LINEAR_API_KEY usage entirely. Add a module constant LINEAR_API_URL read once from the environment with requireEnv (it is the resource identifier registered in the zone, exact string match — and not a secret, so it lives in .env like SUPABASE_URL and ANTHROPIC_API_URL) and derive the GraphQL URL from it by appending "/graphql". Move LINEAR_TEAM_ID to a module-level constant read once with requireEnv too. Rename linearRequest's first parameter to accessToken and send it as "Bearer " + accessToken in the Authorization header (the old personal API key was sent bare; OAuth tokens take the Bearer prefix; update the comment). Give getLabelIds, createIssue, and trashIssue a final auth parameter (AuthInfo). At the top of getLabelIds, exchange auth.token for LINEAR_API_URL with scope "read" (the lookup is a read, so it requests the read scope — the narrowest Linear scope that authorizes the labels query; there is no labels-only scope). At the top of createIssue, resolve two things concurrently with Promise.all: an "issues:create" exchange (creating the issue), and getOperatorName(auth) from ./identity.js; include createAsUser set to the operator name in the issueCreate input alongside teamId, title, description, priority, and labelIds. At the top of trashIssue, exchange with scope "write" (trashing edits an existing issue, which is write territory).
 
 In src/tools/escalate-ticket.ts, pass the existing auth value to getLabelIds and createIssue. If the registrar's doc comment still claims Linear gets the shared key for one more chapter, remove that sentence (it may already be gone — leave the rest of the comment as is). In src/tools/delete-issue.ts, change the handler signature to (args, extra), guard extra.authInfo exactly the way escalate-ticket.ts does, and pass it to trashIssue. No other changes to the tools.
 
@@ -80,9 +80,28 @@ export async function trashIssue(issueId: string, auth: AuthInfo): Promise<void>
     // ... the exact same GraphQL mutation as Chapter 0 ...
 ```
 
-Only one line changes at the top of the function. Compare the exchanges your server now makes: Supabase gets no scope (a vault returns the stored secret), Anthropic gets no scope (same), userinfo asks for OIDC identity claims, and Linear gets `issues:create` or `write` depending on which tool is called.
+Only one line changes at the top of the function. Compare the exchanges your server now makes: Supabase gets no scope (a vault returns the stored secret), Anthropic gets no scope (same), userinfo asks for OIDC identity claims, and Linear gets `read`, `issues:create`, or `write` depending on which tool is called.
 
-Inside the `createIssue` function, the caller's token is exchanged for a Linear OAuth token and the user's name is fetched concurrently:
+Creating an issue makes three token exchanges, each scoped differently. First `getLabelIds` uses the `read` scope to resolve Linear label names.
+
+```ts
+// src/linear.ts
+const accessToken = await exchangeForCredential(auth.token, LINEAR_API_URL, "read");
+
+const data = await linearRequest<{
+  issueLabels: { nodes: { id: string }[] };
+}>(
+  accessToken,
+  `query LabelIds($names: [String!]!) {
+    issueLabels(filter: { name: { in: $names } }) {
+      nodes { id }
+    }
+  }`,
+  { names },
+);
+```
+
+ In the `createIssue` function, the caller's token is exchanged for a Linear token to create the issue (with the `issues:create` scope). The OIDC userinfo token exchange runs concurrently and fetches the operator's name or email:
 
 ```ts
 // src/linear.ts
@@ -95,7 +114,11 @@ const [accessToken, operatorName] = await Promise.all([
 <Aside type="note" title="What the scope request does">
 Linear's `actor=app` tokens must all share one scope set. Minting one with a different subset revokes and replaces the others. Per-request narrowing of the Linear token itself is not something *any* broker can safely do, least of all for an app a whole room is sharing. So the Linear credential carries the app's grant, but the *Keycard token enforces per-task scopes*.
 
-The Linear token never reaches your agent. One server function receives and then discards it, so the agent relies on tool call scoping from the MCP server for access control. Note that your agent could currently use `delete_issue`'s `write` request because you haven't defined a governance policy. In Chapter 7, you'll write one to close this gap.
+The Linear token never reaches your agent. One server function receives and then discards it, so the agent relies on tool call scoping from the MCP server for access control.
+</Aside>
+
+<Aside type="caution" title="Scopes without policy aren't enough">
+Right now, your agent could use `delete_issue`'s `write` request because you haven't defined a governance policy. In Chapter 7, you'll write one to close this gap.
 </Aside>
 
 ## Run it

@@ -54,10 +54,7 @@ build that doesn't reflect your edits. Stop any such process and restart with:
 npm run dev
 ```
 
-If restarting does nothing, a previous server may still be holding the port —
-look for EADDRINUSE in the output, kill the old process, and run npm run dev
-again.
-
+If restarting does't help, a previous server may still be holding the port. Look for EADDRINUSE in the output, kill the old process, and run `npm run dev` again.
 
 ### `delete_issue` still succeeds after Chapter 7
 
