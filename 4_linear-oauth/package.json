@@ -14,12 +14,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^3.0.83",
+    "@ai-sdk/anthropic": "3.0.84",
     "@keycardai/mcp": "^0.5.0",
     "@keycardai/oauth": "^0.8.5",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@supabase/supabase-js": "^2.108.1",
-    "ai": "^6.0.202",
+    "ai": "6.0.206",
     "express": "^5.2.1",
     "zod": "^3.25.0"
   },
