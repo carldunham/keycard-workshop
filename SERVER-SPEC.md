@@ -45,7 +45,7 @@ The repo holds two independent projects as siblings: the MCP server and the docs
 keycard-workshop/
 ├── SERVER-SPEC.md  WORKSHOP-*.md       # spec + gitignored internal planning docs
 ├── checkpoints.tsv                     # <cp-tag> → <delivery-folder> manifest
-├── scripts/regenerate-checkpoints.sh   # rebuilds the numbered folders from cp-* tags
+├── scripts/generate-checkpoints.sh   # rebuilds the numbered folders from cp-* tags
 ├── docs/                               # Astro Starlight attendee site (own package.json)
 ├── mcp-server/                         # AUTHORING WORKBENCH — the app evolves here, one
 │   │                                   #   clean commit + cp-* tag per checkpoint. NOT

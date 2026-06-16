@@ -52,7 +52,7 @@ app.use(
 // Note we advertise `mcp:tools` (above) but don't pass `requiredScopes` here.
 // Issuer + audience already close the open-endpoint hole; enforcing a scope the
 // agent didn't request would 403 every call. Scope enforcement happens at a
-// different gate: zone policy caps what each token exchange may request (Ch. 7).
+// different gate: zone policy caps what each token exchange may request.
 app.post(
   "/mcp",
   requireBearerAuth({ issuers: KEYCARD_URL, audiences: MCP_RESOURCE_URL }),

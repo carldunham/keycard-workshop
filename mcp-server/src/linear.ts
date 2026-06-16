@@ -11,11 +11,6 @@ import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { getOperatorName } from "./identity.js";
 import { exchangeForCredential } from "./keycard.js";
 
-// Linear's API origin doubles as the resource identifier registered in your
-// zone — exact string match, like every exchange.
-const LINEAR_API_URL = "https://api.linear.app";
-const LINEAR_GRAPHQL_URL = `${LINEAR_API_URL}/graphql`;
-
 /** Read a required env var, failing with a useful message instead of a cryptic error later. */
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -25,8 +20,14 @@ function requireEnv(name: string): string {
   return value;
 }
 
+// Linear's API origin doubles as the resource identifier registered in your
+// zone — exact string match, like every exchange. Pinned from .env (like
+// ANTHROPIC_API_URL), not hardcoded.
+const LINEAR_API_URL = requireEnv("LINEAR_API_URL");
+const LINEAR_GRAPHQL_URL = `${LINEAR_API_URL}/graphql`;
+
 // Linear team to create escalation issues in. Config, not a credential —
-// the only Linear value left in .env.
+// both it and LINEAR_API_URL live in .env.
 const LINEAR_TEAM_ID = requireEnv("LINEAR_TEAM_ID");
 
 /** POST a GraphQL operation to Linear and return the `data` payload. */
@@ -68,9 +69,8 @@ export interface CreatedIssue {
  * get translated here, at the last moment before the issue is created.
  */
 export async function getLabelIds(names: string[], auth: AuthInfo): Promise<string[]> {
-  // This lookup exists only in service of creating an issue, so it asks
-  // for the same thing creating one does.
-  const accessToken = await exchangeForCredential(auth.token, LINEAR_API_URL, "issues:create");
+  // A read asks for `read` — the narrowest Linear scope that authorizes the labels query.
+  const accessToken = await exchangeForCredential(auth.token, LINEAR_API_URL, "read");
 
   const data = await linearRequest<{
     issueLabels: { nodes: { id: string }[] };

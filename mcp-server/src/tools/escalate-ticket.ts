@@ -54,9 +54,9 @@ export function registerEscalateTicket(server: McpServer): void {
       },
     },
     async ({ ticketId }, extra) => {
-      // requireBearerAuth verified the caller's token back in Chapter 2.
-      // Every exchange in this tool — the datastore read, the masking
-      // call, and the Linear posting — happens as that caller.
+      // requireBearerAuth already verified the caller's token. Every exchange
+      // in this tool — the datastore read, the masking call, and the Linear
+      // posting — happens as that caller.
       const auth = extra.authInfo;
       if (!auth) {
         throw new Error("Request has no auth info — is requireBearerAuth mounted on /mcp?");

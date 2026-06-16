@@ -39,6 +39,26 @@ Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault r
 
 The userinfo endpoint answers only tokens carrying OIDC scopes. If the exchange in `getOperatorName` doesn't pass `"openid profile email"` as the scope, the exchange itself succeeds but the userinfo `GET` comes back as a 500 `server_error`, which looks like a zone outage and isn't. The scope string is in the chapter's code; if you hand-wrote `identity.ts`, that's the missing piece.
 
+### Audit log shows a scope that doesn't match your code
+
+If a token exchange in the audit log requests a different scope than your
+`src/linear.ts` source says (e.g. `issues:create` for the label lookup when
+the code reads `read`), your server is running **stale compiled output**, not
+your source.
+
+`npm run dev` runs your TypeScript directly and reloads on every save, so it's
+always fresh. Running `node dist/server.js` (or `npm start`) serves an old
+build that doesn't reflect your edits. Stop any such process and restart with:
+
+```sh
+npm run dev
+```
+
+If restarting does nothing, a previous server may still be holding the port —
+look for EADDRINUSE in the output, kill the old process, and run npm run dev
+again.
+
+
 ### `delete_issue` still succeeds after Chapter 7
 
 Two usual causes, in order. First: the new policy set was published but never **activated**. A candidate version decides nothing; check **Policies** → **Policy Sets** and confirm *your* set wears the Active badge, at the version that contains your cap. Second, and sneakier: the cap was written as a `permit` instead of a `forbid`. Cedar allows a request when any permit matches, and `default-app-delegation` permits every on-behalf exchange, so a permit-shaped "cap" sitting next to it never denies anything. Permits can't subtract; the chapter's policy is a `forbid` for exactly this reason.

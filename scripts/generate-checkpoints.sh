@@ -8,7 +8,7 @@
 # its cp-* commit on the authoring branch, retag, and re-run this script — the
 # fix lands in that folder and every later one, no manual re-copying.
 #
-# Usage:  scripts/regenerate-checkpoints.sh
+# Usage:  scripts/generate-checkpoints.sh
 # Reads:  checkpoints.tsv  (<tag><TAB><folder>, one checkpoint per line)
 
 set -euo pipefail
