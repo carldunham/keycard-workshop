@@ -132,14 +132,14 @@ WWW-Authenticate: Bearer resource_metadata="http://localhost:8000/.well-known/oa
 
 The `WWW-Authenticate` header is the metadata doing its job. It's not just a rejection; it tells the caller exactly where to look to find out how to authenticate. Open that metadata URL in your browser and you'll see your issuer listed. That's the breadcrumb an agent follows to start an OIDC login, which is what we'll do in Chapter 3.
 
-## You just locked yourself out, on purpose
+## Locked out on purpose
 
 If you still have your agent connected from Chapter 0, try a tool call now. It will either fail, or the agent will helpfully inform you that you need an OAuth token to access the MCP server. The agent has no token, and the server now requires one. The endpoint that accepted anyone now accepts no one, until they can prove who they are.
 
 A valid token would get a `200` (you'll see that for yourself next chapter, when your agent logs in and reconnects).
 
 <Aside type="note" title="Helpful agents might present the authorization URL">
-A particularly helpful agent might even parse the `WWW-Authenticate` header, recognize it's an OAuth flow, and offer you a clickable URL to start the login. If yours does, feel free to click it. If successful, it'll take you to the GitHub login and/or consent screen, followed by the Keycard consent screen. You're getting a sneak preview for what's coming next.
+A particularly helpful agent might parse the `WWW-Authenticate` header, recognize it's an OAuth flow, and offer you a clickable URL to start the login flow. If yours does, feel free to click it. If successful, it'll take you to the GitHub login and/or consent screen, followed by the Keycard consent screen. You're getting a sneak preview for what's coming next.
 </Aside>
 
 <Checkpoint>

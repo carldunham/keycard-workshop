@@ -36,11 +36,17 @@ That boundary is where everything interesting happens.
 
 The server has three tools, and three matching leaks:
 
-| Tool | What it does | The leak |
-| --- | --- | --- |
-| `get_support_tickets` | Reads the support queue | `/mcp` is wide open. No authentication at all. |
-| `escalate_ticket` | Files a Linear issue from a ticket | One shared, full-access Linear key. No delegation, no least privilege. |
-| `delete_issue` | Trashes a Linear issue | That same god key can delete anything in the workspace. |
+{/* Authored as HTML: GFM markdown tables don't render in .mdx in this Starlight setup (they work in .md). */}
+<table>
+  <thead>
+    <tr><th>Tool</th><th>What it does</th><th>The leak</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>get_support_tickets</code></td><td>Reads the support queue</td><td><code>/mcp</code> is wide open. No authentication at all.</td></tr>
+    <tr><td><code>escalate_ticket</code></td><td>Files a Linear issue from a ticket</td><td>One shared, full-access Linear key. No delegation, no least privilege.</td></tr>
+    <tr><td><code>delete_issue</code></td><td>Trashes a Linear issue</td><td>That same god key can delete anything in the workspace.</td></tr>
+  </tbody>
+</table>
 
 There's a fourth problem hiding in `escalate_ticket`: it copies the ticket into Linear verbatim, PII and all, straight across the compliance boundary.
 

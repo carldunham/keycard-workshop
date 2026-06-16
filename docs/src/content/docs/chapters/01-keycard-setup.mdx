@@ -171,12 +171,18 @@ A **resource** is anything an agent gets a credential for: your own MCP server, 
 
 The server touches five. Four you'll register now; the fifth (OpenID Connect UserInfo) ships with every zone, and joins as a dependency at the end of this chapter:
 
-| Resource | Identifier | Credential provider |
-|---|---|---|
-| Workshop MCP Server | `http://localhost:8000/mcp` | Zone Provider |
-| Supabase Database | `https://<project-ref>.supabase.co` | Zone Vault Provider |
-| Anthropic API | `https://api.anthropic.com` | Zone Vault Provider |
-| Linear API | `https://api.linear.app` | Linear (auto-provisioned from the catalog) |
+{/* Authored as HTML: GFM markdown tables don't render in .mdx in this Starlight setup (they work in .md). */}
+<table>
+  <thead>
+    <tr><th>Resource</th><th>Identifier</th><th>Credential provider</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Workshop MCP Server</td><td><code>http://localhost:8000/mcp</code></td><td>Zone Provider</td></tr>
+    <tr><td>Supabase Database</td><td><code>https://&lt;project-ref&gt;.supabase.co</code></td><td>Zone Vault Provider</td></tr>
+    <tr><td>Anthropic API</td><td><code>https://api.anthropic.com</code></td><td>Zone Vault Provider</td></tr>
+    <tr><td>Linear API</td><td><code>https://api.linear.app</code></td><td>Linear (auto-provisioned from the catalog)</td></tr>
+  </tbody>
+</table>
 
 Two of these come from the instructor: the Supabase project URL with its secret API key, and an Anthropic API key. You'll create your _own_ OAuth app for Linear shortly.
 
