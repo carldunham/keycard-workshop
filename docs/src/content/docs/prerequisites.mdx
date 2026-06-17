@@ -5,30 +5,17 @@ description: What to install and have ready before the workshop starts.
 
 import { Aside } from '@astrojs/starlight/components';
 
-Get these sorted **before** you arrive, so we spend the session building instead of installing.
+Please make sure you have the prerequisites **before** you arrive, so we spend the workshop building instead of installing.
 
 ## On your laptop
 
-- **Node.js 22.9 or newer** and **npm**. Check with `node -v`. (The server's npm scripts use a Node flag that older versions don't have.)
-- A **local coding agent**: Claude Code, Claude Desktop, or Codex. (Connect steps are provided for these three. Any agent that speaks MCP over HTTP with OAuth can work, but you'll be adapting the instructions on your own.)
-- **git**.
-- **TypeScript familiarity** is strongly recommended. Your agent writes most of the code, but you'll be reading and reviewing a small TypeScript codebase all session.
+- **[Node.js](https://nodejs.org/en/download) 22.9 or newer** and **npm**. Check with `node -v`. (The server's `npm` scripts use a Node flag that older versions don't have.)
+- A **local coding agent**: [Claude Code](https://code.claude.com/docs/en/quickstart), [Claude Desktop](https://claude.com/product/claude-code), [Cursor](https://cursor.com/), and [Codex](https://chatgpt.com/) skills and connection instructions are provided. (Any agent that can connect to MCP servers via HTTP with OAuth can work, but you'll be adapting the instructions on your own.)
+- **[git](https://git-scm.com/install/)**.
+- **Familiarity with TypeScript** is strongly recommended. Your agent writes most of the code, but you'll be reading and reviewing the TypeScript codebase all session.
 
 ## Accounts and access
 
-- A **GitHub account**. This is your identity for Keycard's social login, so make sure you can sign in.
-- A **Linear account**, with your invite to the shared workshop Linear workspace accepted ahead of time. Your escalations land in that workspace, and Chapter 6's delegated Linear access authorizes through your Linear login.
-- The **Discord** invite (our comms channel during the workshop). Accept it ahead of time.
-
-## Get the repo
-
-```sh
-git clone https://github.com/keycardai/keycard-workshop
-cd keycard-workshop
-```
-
-Inside, you'll find numbered checkpoint folders. **You do all your work in `0_mcp-server/`** — that one folder is your server, start to finish. The higher-numbered folders (`1_keycard-protected/` and up) are the finished state of each later checkpoint: read-only references you compare against, or drop into if you fall behind.
-
-<Aside type="note">
-You'll spend most of the workshop in `0_mcp-server/`, evolving it. The other folders are there as a safety net, not a place to edit. See [Checkpoints](/reference/checkpoints/) for how to use them.
-</Aside>
+- A **[GitHub account](https://github.com)**. You'll sign up for a Keycard account with GitHub social login, then configure a GitHub OAuth app to sign into your MCP server as well.
+- A **[Linear account](https://linear.app/)**, with your [invite to the shared workshop Linear workspace](https://linear.app/keycard-workshop/join/9f0bbaebd496d6a4ee7a4c44e72a7ec3?s=5) accepted ahead of time. Your escalations are posted to the workspace, and you'll set up delegated Linear access authorized through your Linear login.
+- [Discord](https://discord.com/) (our async comms channel during the workshop). Accept your special [Discord invite](https://discord.gg/ZEwjDgr7v) to the Keycard server's private workshop channel ahead of time.

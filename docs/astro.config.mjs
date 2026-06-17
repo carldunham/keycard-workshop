@@ -9,7 +9,7 @@ export default defineConfig({
 		starlight({
 			title: 'Workshop',
 			description:
-				'Build an LLM-enhanced MCP server protected by Keycard — from scratch.',
+				'Build an LLM-enhanced MCP server protected by Keycard.',
 			logo: {
 				// Keycard wordmark; Starlight swaps by color scheme.
 				light: './public/logo/light.svg',
@@ -27,19 +27,19 @@ export default defineConfig({
 			],
 			sidebar: [
 				{ label: 'Start here', slug: 'index' },
-				{ label: 'Before you begin', slug: 'prerequisites' },
+				{ label: 'Prerequisites', slug: 'prerequisites' },
 				{
 					label: 'Chapters',
 					items: [
-						{ label: '0 · Clone the insecure v1', slug: 'chapters/00-clone' },
-						{ label: '1 · Set up Keycard', slug: 'chapters/01-keycard-setup' },
-						{ label: '2 · Protect the endpoint', slug: 'chapters/02-protect' },
-						{ label: '3 · Sign in your agent', slug: 'chapters/03-agent-login' },
-						{ label: '4 · Read from a real datastore', slug: 'chapters/04-datastore' },
-						{ label: '5 · Mask PII with an LLM', slug: 'chapters/05-llm-masking' },
-						{ label: '6 · Delegate access to Linear', slug: 'chapters/06-linear-oauth' },
-						{ label: '7 · Block overreach with policy', slug: 'chapters/07-policy' },
-						{ label: '8 · The finished server', slug: 'chapters/08-walkthrough' },
+						{ label: '0 - Clone the workshop', slug: 'chapters/00-clone' },
+						{ label: '1 - Set up Keycard', slug: 'chapters/01-keycard-setup' },
+						{ label: '2 - Protect the MCP server', slug: 'chapters/02-protect' },
+						{ label: '3 - Authenticate your agent', slug: 'chapters/03-agent-login' },
+						{ label: '4 - Read from a real datastore', slug: 'chapters/04-datastore' },
+						{ label: '5 - Mask PII with an LLM', slug: 'chapters/05-llm-masking' },
+						{ label: '6 - Delegate access to Linear', slug: 'chapters/06-linear-oauth' },
+						{ label: '7 - Block overreach with policy', slug: 'chapters/07-policy' },
+						{ label: '8 - The finished server', slug: 'chapters/08-walkthrough' },
 					],
 				},
 				{

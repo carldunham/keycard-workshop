@@ -1,5 +1,5 @@
 ---
-title: "Chapter 0: Clone the insecure MCP server"
+title: "Chapter 0: Clone the workshop"
 description: Get the support-escalation MCP server running, drive it with your coding agent, and see exactly how it leaks.
 ---
 
@@ -7,18 +7,29 @@ import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-Before we secure anything, we need something *to* secure. This chapter gets the Support Escalation MCP server running, connects your coding agent to it, and walks you through using it the way a support engineer would. Your agent will file a real Linear issue, and you'll see the three security leaks we spend the rest of the workshop closing with Keycard.
+Before we secure anything, we need something *to* secure. This chapter gets the Support Escalation MCP server running, connects your coding agent to it, and walks you through using it the way a support engineer would. Your agent will file a real Linear issue, and you'll see the the security problems you'll close with Keycard in this workshop.
+
+## Clone the repo
+
+```sh
+git clone https://github.com/keycardai/keycard-workshop
+cd keycard-workshop
+```
+
+Inside, you'll find numbered checkpoint folders. **You do all your work on top of the starter MCP server in `support-escalation/`**. The higher-numbered folders (`mcp-server/` and up) are the finished state of each later checkpoint: read-only references you compare against, or drop into if you fall behind.
 
 ## Set up the server
 
-You already cloned the repo in the [prerequisites](/prerequisites/). **`0_mcp-server/` is where you'll work for the entire workshop**. Use this folder as your copy of the MCP server, and you'll build on it each chapter. The other numbered folders (`1_keycard-protected/` and up) are reference snapshots of each workshop checkpoint; you should never edit them, they're just there to compare or recover from if you get off track. Everything from here on happens in `0_mcp-server/`.
+<Aside type="note">
+You'll spend most of the workshop in `support-escalation/`, building on top of the initial insecure MCP server. The `mcp-server/` folder contains the completed code. If you get off track, see [Checkpoints](/reference/checkpoints/) for instructions on recovering.
+</Aside>
 
 <Steps>
 
 1. Install dependencies:
 
    ```sh
-   cd 0_mcp-server
+   cd support-escalation
    npm install
    ```
 
@@ -28,7 +39,7 @@ You already cloned the repo in the [prerequisites](/prerequisites/). **`0_mcp-se
    cp .env.example .env
    ```
 
-   You'll see an empty `LINEAR_API_KEY` variable. The instructor will provide the API key. Read the comment above the key while you're there: it spells out the three things wrong with shipping access this way. We'll feel each of them firsthand in a few minutes (and you may have already felt them yourself in the wild).
+   You'll see an empty `LINEAR_API_KEY` variable. The instructor will provide the API key. Read the comment above the key to learn about the problems with shipping access this way. You'll feel each of them firsthand in a few minutes (and you may have already felt them yourself in the wild).
 
 3. Start the server:
 
@@ -40,8 +51,8 @@ You already cloned the repo in the [prerequisites](/prerequisites/). **`0_mcp-se
 
 </Steps>
 
-<Aside type="note" title="Real API key, real risks">
-The provided Linear API key accesses a shared workshop workspace. Anything you (or your agent) does with your MCP server actually shows up there. The customer support ticket data is fake, but the flow and the risks are real. You're going to feel it during the workshop.
+<Aside type="caution" title="Real API key = real risks">
+The provided Linear API key accesses a shared workshop workspace. Anything you (or your agent) does with your MCP server actually shows up there. The customer support ticket data is fake, but the flow and the risks are real. This will be made especially apparent with many people using the same workspace simultaneously during the workshop.
 </Aside>
 
 ## Connect your coding agent
