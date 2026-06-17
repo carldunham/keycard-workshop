@@ -17,7 +17,7 @@ Keycard policy gates **credential issuance**, the moment your MCP server asks Ke
 
 ## Permitted by default
 
-Before writing a policy, go look at the ones you didn't know you already had.
+Before writing a policy, go look at the currently active default policies.
 
 <Steps>
 
@@ -51,28 +51,24 @@ On the other hand, `forbid` always wins: one matching forbid overrides every mat
 
 <Steps>
 
-1. Grab your workshop app's client ID (if it's not handy, copy it from **Applications** → **Keycard Workshop MCP Client** → **Application Credentials**). You'll use this in your policy.
+1. Go to **Policies** → **All policies** → **Create policy**.
 
-2. Go to **Policies** → **All policies** → **Create policy**.
+2. Name the new policy `limit-linear-scopes`, with a description like `Forbid all Linear API scopes except read and issues:create`.
 
-3. Name the new policy `limit-linear-scopes`, with a description like `Forbid all Linear API scopes except read and issues:create`.
-
-4. The Visual builder is fine for simple rules, but this policy reads better as Cedar code. Switch the editor to **Cedar** and paste:
+3. The Visual builder is fine for simple rules, but this policy reads better as Cedar code. Switch the editor to **Cedar** and paste:
 
    ```cedar
-   @id("limit-linear-scopes-workshop-app")
-    forbid (
-      principal == Keycard::Application::"<workshop app client ID>",
-      action,
-      resource
-    )
-    when {
-      resource has identifier &&
-      resource.identifier == "https://api.linear.app"
+   @id("limit-linear-scopes")
+    forbid (principal, action, resource)
+    when
+    {
+      (resource has identifier) &&
+      ((resource.identifier) == "https://api.linear.app")
     }
-    unless {
-      context has scopes &&
-      ["read", "issues:create"].containsAll(context.scopes)
+    unless
+    {
+      (context has scopes) &&
+      (["read", "issues:create"].containsAll(context.scopes))
     };
    ```
 
@@ -80,10 +76,10 @@ On the other hand, `forbid` always wins: one matching forbid overrides every mat
 
 </Steps>
 
-This policy *forbids your Keycard Workshop MCP Client application from making Linear exchanges, unless every requested scope is in the allowlist.* Because the policy explicitly identifies your application, it doesn't affect other applications in the zone. If you add another app that needs different permissions for Linear in the future, this policy won't clobber that app's access.
+This policy *forbids Linear exchanges unless every requested scope is in the allowlist.* It only applies to the Linear resource, leaving access to other resources unrestricted.
 
-<Aside type="note" title="Tune policies to your needs">
-If you want to forbid _all_ apps from accessing specific scopes, adjust the principal clause. Cedar is a powerful policy language. You can use the Visual editor and policy tester to experiment with Keycard's policy schema. 
+<Aside type="tip" title="Tune policies to your needs">
+Cedar is a powerful policy language. You can use the Visual editor and policy tester to experiment with Keycard's policy schema. You can create policies that restrict access based on specific applications, resources, user attributes, and more.
 </Aside>
 
 ## Activate a new policy set
