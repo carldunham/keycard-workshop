@@ -22,7 +22,7 @@ The metadata is what makes enforcement usable: when the server rejects an anonym
 
 ## Install the SDK
 
-From inside `0_mcp-server/` (the same directory you've been working in since Chapter 0):
+From inside `support-escalation/` (the same directory you've been working in since Chapter 0):
 
 ```sh
 npm install @keycardai/mcp
@@ -94,12 +94,12 @@ app.post(
 ```
 
 <Aside type="tip" title="Run npm install">
-When done, the agent will prompt you to run `npm install @keycardai/mcp` in `0_mcp-server/` again to download the new Keycard SDK dependency. Do so before testing the server.
+When done, the agent will prompt you to run `npm install @keycardai/mcp` in `support-escalation/` again to download the new Keycard SDK dependency. Do so before testing the server.
 </Aside>
 
 ## Issuers and audiences
 
-Inspect the `requireBearerAuth()` middleware in `0_mcp-server/src/server.ts`. This verifies two important things:
+Inspect the `requireBearerAuth()` middleware in `support-escalation/src/server.ts`. This verifies two important things:
 
 - **`issuers`** rejects any token not signed by your Keycard zone. Without it, the middleware would accept any signed JWT from anywhere. (The SDK throws if you don't provide a verifier or `issuers`, precisely so you can't ship that mistake.)
 - **`audiences`** binds the token to *this* resource. Keycard mints tokens for more than one audience: you saw the prepopulated **Events API** and **OpenID Connect UserInfo** resources in Chapter 1, and a busier configuration might hold several MCP servers. A token minted for a different resource is signed, valid, and passes the issuer check, even if it should *not* call your tools. The audience check confirms the token's `aud` claim matches `http://localhost:8000/mcp` so a token meant for one resource can't be replayed against another.

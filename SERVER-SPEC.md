@@ -39,17 +39,17 @@ The credential arc, in one line: **N shared god keys → 1 app-identity credenti
 
 ### Repo layout
 
-The repo holds two independent projects as siblings: the MCP server and the docs site (deployed separately, the attendee-facing guide). They never share a `package.json` or `node_modules`. The server ships as **numbered checkpoint folders** generated from git tags. Attendees work in the first one (`0_mcp-server/`) and evolve it through the chapters; the later folders are read-only catch-up references.
+The repo holds two independent projects as siblings: the MCP server and the docs site (deployed separately, the attendee-facing guide). They never share a `package.json` or `node_modules`. The server ships as **two pre-built folders**: attendees work in `support-escalation/` (the Chapter 0 baseline) and evolve it through the chapters, with `mcp-server/` alongside as the finished read-only reference (the end state, Chapters 6–7). The in-between checkpoints are materialized on demand from `cp-*` tags by `scripts/generate-checkpoints.sh` (break-glass).
 
 ```
 keycard-workshop/
 ├── SERVER-SPEC.md  WORKSHOP-*.md       # spec + gitignored internal planning docs
-├── checkpoints.tsv                     # <cp-tag> → <delivery-folder> manifest
-├── scripts/generate-checkpoints.sh   # rebuilds the numbered folders from cp-* tags
+├── checkpoints.tsv                     # <cp-tag> → <name> → <chapter> manifest
+├── scripts/generate-checkpoints.sh   # break-glass: materialize an in-between checkpoint from its cp-* tag
 ├── docs/                               # Astro Starlight attendee site (own package.json)
-├── mcp-server/                         # AUTHORING WORKBENCH — the app evolves here, one
-│   │                                   #   clean commit + cp-* tag per checkpoint. NOT
-│   │                                   #   attendee-facing; numbered folders are generated from it.
+├── mcp-server/                         # AUTHORING WORKBENCH + finished reference (Ch 6-7 end
+│   │                                   #   state). The app evolves here, one clean commit +
+│   │                                   #   cp-* tag per checkpoint; checkpoints are archived from it.
 │   ├── package.json  tsconfig.json  README.md  .env.example
 │   ├── data/tickets.json               # cp-0/cp-1: 5 fake tickets, fixed UUIDs; contact PII structured, over-shared PII in body.
 │   │                                   #   Bodies are CUSTOMER-VOICE (first person; PII arrives inside pasted artifacts:
@@ -63,9 +63,9 @@ keycard-workshop/
 │       ├── server.ts                   # Express 5 + stateless Streamable HTTP; /mcp unauth in v1, Keycard-protected from cp-1
 │       ├── keycard.ts                  # cp-2: TokenExchangeClient (module-level) + exchangeForCredential(subjectToken, resource);
 │       │                               #   cp-4 grows an optional scope param (passed through on the wire)
-│       ├── identity.ts                 # cp-4: getOperatorName(auth) — exchange for the zone's prepopulated OpenID Connect
-│       │                               #   UserInfo resource (scope "openid profile email", REQUIRED — unscoped → 500),
-│       │                               #   GET userinfo, return name ?? email (Linear createAsUser display)
+│       ├── identity.ts                 # cp-4: getOperatorEmail(auth) — exchange for the zone's prepopulated OpenID Connect
+│       │                               #   UserInfo resource (scope "openid email", REQUIRED — unscoped → 500),
+│       │                               #   GET userinfo, return the email (Linear createAsUser display)
 │       ├── pii.ts                      # cp-3: maskTicket(subject, body, auth) — mask + title + labels in ONE structured
 │       │                               #   LLM call (ai v6 generateText + Output.object, claude-haiku-4-5), Anthropic key
 │       │                               #   exchanged per request from the vault (see §4)
@@ -77,11 +77,11 @@ keycard-workshop/
 │           ├── get-tickets.ts          # get_support_tickets
 │           ├── escalate-ticket.ts      # escalate_ticket (posts RAW in v1)
 │           └── delete-issue.ts         # delete_issue (trash)
-└── 0_mcp-server/ 1_keycard-protected/ …  # generated delivery folders (git archive of mcp-server/ at each cp-* tag).
-                                          #   ← ATTENDEES clone the repo and work in 0_mcp-server/.
+└── support-escalation/                 # pre-shipped Chapter 0 baseline (git archive of cp-0's mcp-server/).
+                                          #   ← ATTENDEES clone the repo and work HERE for the whole workshop.
 ```
 
-- **Attendee working directory:** `0_mcp-server/`. They `cd` in at Chapter 0 and evolve that one copy for the whole workshop. The other numbered folders (`1_keycard-protected/`, …) are the finished state of each checkpoint, used read-only as a safety net: if you fall behind or break something, drop into the next folder (bringing your `.env`) and keep going. `mcp-server/` is the **authoring workbench** only and is not something attendees touch. (At release, the workbench may be dropped for a numbered-folders-only clone; the tags persist.)
+- **Attendee working directory:** `support-escalation/`. They `cd` in at Chapter 0 and evolve that one copy for the whole workshop. `mcp-server/` ships alongside as the finished server (Chapters 6–7 end state), used read-only as a reference to diff against or recover from. The in-between checkpoints (Chapters 2, 4, 5) aren't pre-shipped: if you fall behind, `scripts/generate-checkpoints.sh <chapter>` materializes that checkpoint into `_recovery/<name>/` (gitignored) from its `cp-*` tag, then you bring your `.env` and keep going.
 - `.env` (v1): `PORT=8000`, `LINEAR_API_KEY` (shared workshop key; the comment block explains exactly why it's wrong), `LINEAR_TEAM_ID` (required, provided with the key; clear failure if missing). Ch.2 adds `KEYCARD_URL` + `MCP_RESOURCE_URL`. Ch.4 adds `KEYCARD_CLIENT_ID` + `KEYCARD_CLIENT_SECRET` (created in Ch.1, see §5) and `SUPABASE_URL` (config, not secret; doubles as the vault resource identifier, exact-match). The Supabase secret key never appears in `.env`. **Ch.6 deletes `LINEAR_API_KEY`** (and its warning block — the epitaph beat); `LINEAR_TEAM_ID` stays (config, not a credential; module-scoped in linear.ts as of cp-4).
 - v1 has no Keycard dependencies; Chapter 2 adds `@keycardai/mcp`. No `keycard.toml` at any point (the workshop uses `.env`), no health endpoint, no session map. The code is the teaching material: as simple and readable as possible.
 - Fake data rules: fictional names, `.example`/`.test` emails, `555-01xx` phones, `900-xx-xxxx` SSNs, gateway test cards. Nothing resembles a real person.
@@ -167,7 +167,7 @@ All downstream credentials are obtained **per-request** with `TokenExchangeClien
 | Supabase secret API key (`sb_secret_…`) | `keycard-vault` | the static secret | — (audit shows `scopes: []`) |
 | Anthropic API key | `keycard-vault` | the static secret | — |
 | Linear | OAuth provider (shared workshop app) | a delegated access token | `issues:create` (escalate: both `getLabelIds` + `createIssue` — the lookup exists only in service of creation) / `write` (delete — denied in Ch.7) |
-| OpenID Connect UserInfo (prepopulated, `<KEYCARD_URL>/openid/connect/userinfo`) | Zone Provider | a zone JWT audienced to userinfo | `openid profile email` (**required** — an unscoped token gets a 500 from userinfo) |
+| OpenID Connect UserInfo (prepopulated, `<KEYCARD_URL>/openid/connect/userinfo`) | Zone Provider | a zone JWT audienced to userinfo | `openid email` (**required** — an unscoped token gets a 500 from userinfo) |
 
 Why `TokenExchangeClient` and not `AuthProvider.exchangeTokens`: the latter has no `scope` parameter, and per-tool least-privilege scopes are the point of Ch.6–7.
 
@@ -188,7 +188,7 @@ This gives a complete per-user delegation chain in the audit log: who signed in,
 Two independent identity layers, taught together in the Linear chapter:
 
 - **Keycard delegation:** *on whose behalf* — subject token = the user's bearer; audit reads "agent acted on behalf of {attendee}".
-- **Linear attribution:** *how Linear stamps authorship* — `actor=app` (Linear's recommended pattern for agents) attributes issues to the app's bot identity; `createAsUser` renders "Operator (via App)". `createAsUser` is the **operator's** name, never the customer's (that's masked PII). **Name source (resolved 2026-06-11, Kim):** the caller's JWT carries no name/email claim (opaque `sub` only), so `src/identity.ts` exchanges the caller's token for the zone's prepopulated **OpenID Connect UserInfo** resource (5th app dependency, added to Ch.1) and returns `name ?? email` — Keycard's GitHub-OIDC userinfo returned only `sub` + `email` for Kim (no `name`), so issues may render as "email (via App)", which the docs frame honestly.
+- **Linear attribution:** *how Linear stamps authorship* — `actor=app` (Linear's recommended pattern for agents) attributes issues to the app's bot identity; `createAsUser` renders "Operator (via App)". `createAsUser` is the **operator's** email, never the customer's (that's masked PII). **Email source (resolved 2026-06-11, refined to email-only 2026-06-17):** the caller's JWT carries no email claim (opaque `sub` only), so `src/identity.ts` exchanges the caller's token for the zone's prepopulated **OpenID Connect UserInfo** resource (5th app dependency, added to Ch.1) and returns the `email` claim, requesting only `openid email`. Keycard's GitHub-OIDC userinfo reliably returns `email` and never a `name`, so the server reads the email directly (no name fallback) and issues render as "email (via App)".
 
 `actor=app` is baked into the token at authorization time → it's a **provider setting**: Keycard OAuth provider → Advanced settings → **Authorization Parameters** → `actor` = `app` (structured key/value field, confirmed in the console UI 2026-06-11; supersedes the old workaround of appending `?actor=app` to the Authorization URL, and with it the double-`?` URL-merge hazard). Leave "Pass Resource Identifier during authorization" off (Linear ignores RFC 8707).
 
@@ -216,7 +216,7 @@ unless {
 (`unless { B }` ≡ `when { !(B) }`; Kim's call 2026-06-12 — the `when`/`unless` split reads as the intent (pin / cap) and drops the negation the docs otherwise have to explain. The negated-`when` form was v2, verified identically.)
 
 - **Why a forbid (verified the hard way):** the first cut was the permit form of this policy (Kim's v1, matching this spec's old sketch), and live `delete_issue` **still succeeded** — Cedar permits can't subtract, and the platform `default-app-delegation` permit (`permit (principal is Keycard::Application, action, resource) when { context.on_behalf == true };`) matches every on-behalf exchange, so a non-matching permit caps nothing. A forbid overrides all permits. The "caps-not-grants" gotcha needs this asterisk: a permit-shaped `containsAll` cap only caps when no broader permit also matches the request; with stock zone defaults in the set, a real cap must be a forbid.
-- **Allowlist = `["read", "issues:create"]` only — NO OIDC scopes** (this spec's old sketch was wrong): Linear's OAuth app supports only Linear's own scope vocabulary, OIDC scopes never appear on Linear-pinned exchanges (verified across the audit history: every Linear event carries exactly the tool's hard-coded request), and the userinfo exchange (`openid profile email`) targets a different resource the pin excludes. The OIDC-union gotcha applies to **unpinned/application-wide** caps, which also match sign-in and userinfo issuances; a pinned forbid without the union verified clean (sign-in, userinfo, escalate all green with the cap live). Note `[allow].containsAll([])` is true, so a scope-less Linear exchange passes the cap (it carries `scopes: []`); the tools always declare scopes.
+- **Allowlist = `["read", "issues:create"]` only — NO OIDC scopes** (this spec's old sketch was wrong): Linear's OAuth app supports only Linear's own scope vocabulary, OIDC scopes never appear on Linear-pinned exchanges (verified across the audit history: every Linear event carries exactly the tool's hard-coded request), and the userinfo exchange (`openid email`) targets a different resource the pin excludes. The OIDC-union gotcha applies to **unpinned/application-wide** caps, which also match sign-in and userinfo issuances; a pinned forbid without the union verified clean (sign-in, userinfo, escalate all green with the cap live). Note `[allow].containsAll([])` is true, so a scope-less Linear exchange passes the cap (it carries `scopes: []`); the tools always declare scopes.
 - Pinned to the Linear resource identifier (exact string, same constant `linear.ts` passes) so the cap can't gate other resources — Supabase/Anthropic/userinfo verified untouched.
 - **Console policy model (as shipped, 2026-06):** policies live under Policies → All policies (Create policy; Visual or Cedar editor + schema **Validate**; schema version `2026-03-16`). They execute via **policy sets**: exactly one set is **Active** per zone, activation **replaces** the previous set wholesale, and sets/policies are versioned and immutable once published (edit = new version → new set version → **Publish as Candidate** → **Activate**). Every zone ships with `default-zone-policies` = 3 platform policies (`default-user-grants` `permit (principal is Keycard::User, action, resource);` / `default-app-direct-access` `when { principal.dependencies.contains(resource) }` / `default-app-delegation` `when { context.on_behalf == true }`). A custom set MUST include the platform defaults alongside the cap, or the zone has no permits and everything denies. Live zone: set `workshop-policy-limit-linear-access` v3 Active = 3 defaults + `limit-linear-scopes` v3 (the `when`/`unless` forbid above; v2 was the negated-`when` form, v1 the ineffective permit).
 - **Verified live:** `escalate_ticket` works under the cap (5 exchanges, Linear `issues:create` ⊆ allowlist); `delete_issue`'s `write` exchange **denied at issuance** (no Linear call); a direct `scope=admin` exchange probe denied identically (closes the Ch.6 finding that any scope succeeded); denied exchanges appear in the audit log as `credentials:issue` with **Status: Failure**, full `identity_chain` attribution (app + user), requested `"scopes": ["write"]`, `error_code: access_denied`, `error_type: AAAError`, and an error message naming policy set id, set version id, and `Determining policies: <policy-id>::linear-scope-cap` — for this deny, "Determining policies" named the deciding forbid by its Cedar `@id`. Tool-surfaced error text (verbatim shape): `Access denied by policy. Policy set: … . Policy set version: … . Determining policies: …::linear-scope-cap.`

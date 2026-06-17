@@ -10,6 +10,9 @@ COLD-TEST-GUIDE.md
 node_modules/
 dist/
 
+# Break-glass checkpoint output (scripts/generate-checkpoints.sh writes here)
+_recovery/
+
 # Local secrets — the .env story is the whole workshop; never commit it
 .env
 

@@ -132,7 +132,7 @@ async ({ ticketId }, extra) => {
 The prompt touches `escalate-ticket.ts` even though Linear isn't this chapter's focus. Escalation starts by *reading the ticket*, and reads now happen as the caller. The Linear half of that tool (the API key, the verbatim PII) is still as risky as it was an hour ago. You'll fix this in Chapters 5 and 6.
 </Aside>
 
-You can delete `tickets.json` from the `data/` folder now because nothing reads it. Its five support tickets are still seedable from `data/seed.sql` in the `2_vault-datastore/` checkpoint folder, which is how the workshop's Supabase project was seeded. If you're doing this self-paced with your own Supabase project, run that `seed.sql` file in your Supabase SQL Editor before continuing.
+You can delete `tickets.json` from the `data/` folder now because nothing reads it. Its five support tickets are still seedable from `data/seed.sql` in the `mcp-server/` reference folder, which is how the workshop's Supabase project was seeded. If you're doing this self-paced with your own Supabase project, run that `seed.sql` file in your Supabase SQL Editor before continuing.
 
 <Aside type="tip" title="Supabase secret key vs. connection string vs. OAuth">
 `supabase-js` talks to Supabase over HTTPS, so the secret key is a bearer-style credential that fits a throwaway per-request client. A Postgres connection string wants a long-lived connection pool, which is credential caching. The key is also the smaller blast radius (a scoped data-API credential, not raw SQL to the whole database). 

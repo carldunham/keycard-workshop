@@ -8,7 +8,7 @@
  * GraphQL calls themselves never changed.
  */
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
-import { getOperatorName } from "./identity.js";
+import { getOperatorEmail } from "./identity.js";
 import { exchangeForCredential } from "./keycard.js";
 
 /** Read a required env var, failing with a useful message instead of a cryptic error later. */
@@ -98,10 +98,10 @@ export async function createIssue(
   // Two identity layers, resolved side by side: a Linear credential
   // requested for exactly what this call does (issues:create is a sibling
   // of write, not a subset — the request is recorded and policed on every
-  // exchange), and the operator's name for Linear to stamp on the issue.
-  const [accessToken, operatorName] = await Promise.all([
+  // exchange), and the operator's email for Linear to stamp on the issue.
+  const [accessToken, operatorEmail] = await Promise.all([
     exchangeForCredential(auth.token, LINEAR_API_URL, "issues:create"),
-    getOperatorName(auth),
+    getOperatorEmail(auth),
   ]);
 
   const data = await linearRequest<{
@@ -116,7 +116,7 @@ export async function createIssue(
     }`,
     // createAsUser renders the author as "<operator> (via <app>)" — the
     // operator who escalated, never the customer (that's masked PII).
-    { input: { teamId: LINEAR_TEAM_ID, title, description, priority, labelIds, createAsUser: operatorName } },
+    { input: { teamId: LINEAR_TEAM_ID, title, description, priority, labelIds, createAsUser: operatorEmail } },
   );
 
   if (!data.issueCreate.success || !data.issueCreate.issue) {

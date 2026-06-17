@@ -46,8 +46,6 @@ export const EntityTypeSchema = z.enum([
   "CREDENTIAL",
 ]);
 
-export type EntityType = z.infer<typeof EntityTypeSchema>;
-
 /**
  * The workspace's issue labels, exactly as they exist in Linear. The model
  * can only ever answer with names from this list; linear.ts resolves the

@@ -94,7 +94,7 @@ only the current or immediate-next chapter, never ahead.** Jumps go through the 
 
 | Ch | Type | Stakes (1 line) | Apply | Test prompt (attendee runs) | Observe (payoff) | The one pause |
 |---|---|---|---|---|---|---|
-| 0 | setup | A working MCP server with three deliberate leaks: no auth, a shared full-access god key, raw PII posted verbatim. | Clone, `cd 0_mcp-server`, `npm install`, fill `.env` from `.env.example` (paste the instructor's `LINEAR_API_KEY` + `LINEAR_TEAM_ID`), `npm run dev`, connect the agent per the chapter tab. Apply the two drive `<AgentPrompt>`s in `00-clone.mdx`. | "List the tools…", then "list the open support tickets, then escalate the critical payment ticket with escalate_ticket". | A real issue in the shared Linear workspace with PII **verbatim**, filed as the key's owner not them. | "Name the three things wrong with how this ships." |
+| 0 | setup | A working MCP server with three deliberate leaks: no auth, a shared full-access god key, raw PII posted verbatim. | Clone, `cd support-escalation`, `npm install`, fill `.env` from `.env.example` (paste the instructor's `LINEAR_API_KEY` + `LINEAR_TEAM_ID`), `npm run dev`, connect the agent per the chapter tab. Apply the two drive `<AgentPrompt>`s in `00-clone.mdx`. | "List the tools…", then "list the open support tickets, then escalate the critical payment ticket with escalate_ticket". | A real issue in the shared Linear workspace with PII **verbatim**, filed as the key's owner not them. | "Name the three things wrong with how this ships." |
 | 1 | console | Front-load the whole identity model: providers, four resources, the app, five dependencies. | None (console only). Walk `01-keycard-setup.mdx` top to bottom. **Each attendee creates their own GitHub OAuth app AND their own Linear OAuth app** (callbacks point at their zone). | n/a — verify via the chapter recap. | The recap checklist, all green: GitHub sign-in works, four resources + correct providers, app with five deps, client creds in `.env`. | "Which resources use the Zone Provider, which the vault, which an OAuth provider, and why?" |
 | 2 | code | Close leak #1: put real bearer auth in front of `/mcp`. | `<AgentPrompt>` in `02-protect.mdx` (after `npm install @keycardai/mcp` + adding `KEYCARD_URL`/`MCP_RESOURCE_URL` to `.env`). | The anonymous `curl` in the chapter (shell, not the agent), and a tool call from the still-connected Ch.0 agent. | `401` with the right `WWW-Authenticate` resource-metadata URL; the old agent is locked out. | "It's signed isn't enough, why does the server also check the token's *audience*?" |
 | 3 | agent-config | Give every call a verifiable human identity, through the zone. | None (agent config). Reconnect per the chapter tab; native MCP OAuth runs the discovery chain. | "list the open support tickets" (now authenticated). | One `credentials:issue` on **Workshop MCP Server**, actor = agent client, Actor Details = two-identity chain (client + them). No per-call events yet. | "Whose identity is on that event, and how did the server learn it without you typing a password into it?" |
@@ -129,14 +129,17 @@ Seed index (the dry-run finalizes which actually recur):
 
 ## Capability 4 — Recover (get unstuck without spoiling)
 
-Point to the checkpoint folders and the recovery procedure in
-`docs/src/content/docs/reference/checkpoints.md` (copy `.env` into the target folder, or
-`git checkout -- 0_mcp-server`). This is also the sanctioned path for a deliberate jump-ahead.
+Point to the recovery procedure in `docs/src/content/docs/reference/checkpoints.md`: reset Chapter 0
+with `git checkout -- support-escalation`; jump to the finished server via the `mcp-server/` folder;
+or materialize an in-between checkpoint (Ch 2/4/5) with `scripts/generate-checkpoints.sh <chapter>`
+(it lands in `_recovery/`), then copy `.env` in. This is also the sanctioned path for a jump-ahead.
 **Never silently rewrite work to a known-good state without saying what diverged.** Concept questions
 ("what *is* token exchange?") defer to the chapter prose; you don't re-explain Keycard.
 
-Checkpoint folder map (`checkpoints.tsv`): `cp-0 → 0_mcp-server`, `cp-1 → 1_keycard-protected`,
-`cp-2 → 2_vault-datastore`, `cp-3 → 3_llm-masking`, `cp-4 → 4_linear-oauth`.
+Checkpoint map (`checkpoints.tsv`): `cp-0 → support-escalation/` (Ch 0, pre-shipped),
+`cp-1 → keycard-protected` (Ch 2), `cp-2 → vault-datastore` (Ch 4), `cp-3 → llm-masking` (Ch 5),
+`cp-4 → mcp-server/` (Ch 6–7, pre-shipped). Only cp-1/cp-2/cp-3 are generated on demand (into
+`_recovery/` via `generate-checkpoints.sh`); cp-0 and cp-4 ship as folders.
 
 ---
 
@@ -194,13 +197,13 @@ Checkpoint folder map (`checkpoints.tsv`): `cp-0 → 0_mcp-server`, `cp-1 → 1_
 
 | Ch | Doc | Checkpoint code |
 |---|---|---|
-| 0 | `docs/src/content/docs/chapters/00-clone.mdx` | `0_mcp-server/` |
+| 0 | `docs/src/content/docs/chapters/00-clone.mdx` | `support-escalation/` |
 | 1 | `docs/src/content/docs/chapters/01-keycard-setup.mdx` | (console; code unchanged from cp-0) |
-| 2 | `docs/src/content/docs/chapters/02-protect.mdx` | `1_keycard-protected/` |
+| 2 | `docs/src/content/docs/chapters/02-protect.mdx` | `_recovery/keycard-protected/` (`generate-checkpoints.sh 2`) |
 | 3 | `docs/src/content/docs/chapters/03-agent-login.mdx` | (agent config; code unchanged from cp-1) |
-| 4 | `docs/src/content/docs/chapters/04-datastore.mdx` | `2_vault-datastore/` |
-| 5 | `docs/src/content/docs/chapters/05-llm-masking.mdx` | `3_llm-masking/` |
-| 6 | `docs/src/content/docs/chapters/06-linear-oauth.mdx` | `4_linear-oauth/` |
+| 4 | `docs/src/content/docs/chapters/04-datastore.mdx` | `_recovery/vault-datastore/` (`generate-checkpoints.sh 4`) |
+| 5 | `docs/src/content/docs/chapters/05-llm-masking.mdx` | `_recovery/llm-masking/` (`generate-checkpoints.sh 5`) |
+| 6 | `docs/src/content/docs/chapters/06-linear-oauth.mdx` | `mcp-server/` (finished server) |
 | 7 | `docs/src/content/docs/chapters/07-policy.mdx` | (console; code unchanged from cp-4) |
 | 8 | `docs/src/content/docs/chapters/08-walkthrough.mdx` | (instructor; on hold) |
 

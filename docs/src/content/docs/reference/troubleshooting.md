@@ -33,11 +33,11 @@ If token exchange failed once (a typo'd `KEYCARD_URL`, a Wi-Fi blip while reachi
 
 ### `get_support_tickets` returns empty or errors after the Chapter 4 switch
 
-Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in your zone (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `2_vault-datastore/` folder in the SQL Editor).
+Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in your zone (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `mcp-server/` reference folder in the SQL Editor).
 
 ### Userinfo returns `server_error` after Chapter 6
 
-The userinfo endpoint answers only tokens carrying OIDC scopes. If the exchange in `getOperatorName` doesn't pass `"openid profile email"` as the scope, the exchange itself succeeds but the userinfo `GET` comes back as a 500 `server_error`, which looks like a zone outage and isn't. The scope string is in the chapter's code; if you hand-wrote `identity.ts`, that's the missing piece.
+The userinfo endpoint answers only tokens carrying OIDC scopes. If the exchange in `getOperatorEmail` doesn't pass `"openid email"` as the scope, the exchange itself succeeds but the userinfo `GET` comes back as a 500 `server_error`, which looks like a zone outage and isn't. The scope string is in the chapter's code; if you hand-wrote `identity.ts`, that's the missing piece.
 
 ### Audit log shows a scope that doesn't match your code
 
