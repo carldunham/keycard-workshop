@@ -93,13 +93,30 @@ url = "http://localhost:8000/mcp"
 ```
 
 </TabItem>
+<TabItem label="Cursor">
+
+Add this to `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "support-escalation": {
+      "url": "http://localhost:8000/mcp"
+    }
+  }
+}
+```
+
+Then open **Settings** (`Cmd+Shift+J` / `Ctrl+Shift+J`) → **Features → Model Context Protocol** and confirm `support-escalation` is enabled.
+
+</TabItem>
 </Tabs>
 
 <Aside type="caution" title="Access without authentication">
 You just connected to the MCP server without credentials or a login. The server didn't ask who you are, because it has no way to. Completely unrestricted MCP server access is the first leak.
 </Aside>
 
-## See what the agent sees
+## Discover available tools
 
 First, ask your agent what tools are available:
 
@@ -109,7 +126,7 @@ List the tools the support-escalation server exposes.
 
 Three tools are listed: `get_support_tickets`, `escalate_ticket`, and `delete_issue`. This is MCP tool discovery: your agent sees the surface the server exposes, and nothing else. Those three calls are the entire attack surface you'll secure over the course of the workshop.
 
-## Use it like a support engineer
+## Try out the MCP server
 
 Now test drive the MCP server. Ask your agent to look at the support queue and escalate the most critical ticket.
 
@@ -125,25 +142,35 @@ Some agents notice the sensitive data in that ticket and warn you, or offer to r
 An agent's good judgment isn't a security control. Data crosses the boundary on the *MCP server's* terms, so the fix has to live server-side. You'll build this in Chapter 5.
 </Aside>
 
-## Now assess the lack of security
+## Assess security problems
 
 Three things just went wrong.
 
-1. **The endpoint is completely unsecured.** Anyone who can reach `localhost:8000` can call every tool. There's no bearer token, no sign-in, no concept of identity (user, agent, or otherwise). In production, this is an MCP server on the internet that anyone can drive.
+#### 1. The MCP server is completely unsecured. 
 
-2. **One shared key does everything, and credits the same account every time.** Every escalation in this room is created by the same Linear key, and that key belongs to one shared workshop account: "Learn Keycard." So Linear stamps every issue as "Learn Keycard" — never as you — no matter which of you actually escalated it. The creator field isn't blank; it's filled in confidently and uselessly, with the same name for all thirty of you. You can't tell who filed which issue, can't audit a single attendee, and couldn't revoke one person without cutting off everyone. And the key is a kitchen sink: `escalate_ticket` only needs to create one issue, but it holds the power to read, edit, and delete anything in the workspace at the agent's discretion.
+Anyone who can reach `localhost:8000` can call every tool. There's no bearer token, no authentication, no concept of identity (user, agent, or otherwise). In production, this is an MCP server on the internet that *anyone* can drive.
 
-3. **The customer's PII crossed the boundary in the clear.** Look at the issue content. The ticket was copied in verbatim, so a customer's SSN and card number are now sitting in engineering's issue tracker. Nothing masked PII, because nothing in this version of the MCP server knows it should.
+#### 2. One shared Linear API key does everything under the same account every time.
 
-<Aside type="tip" title="Clean up after yourself">
-Ask your agent to `delete_issue` the issue you just filed (it'll need the issue ID from the escalate response). That trashes it in the shared workspace, and demonstrates the danger of API keys again: the same credential that created the issue can also delete it at will.
+Every escalation in the room is created by the same Linear key. The key belongs to one Linear account: "Learn Keycard (learn@keycard.ai)." Linear creates every issue while acting as "Learn Keycard" (never as *you*). This happens no matter who actually escalated it. 
 
-"Delete" here means **trash**. Linear soft-deletes the issue, so it moves to the workspace trash (recoverable) rather than vanishing. If you still have the issue open, it'll reload with a small "deleted" banner instead of a 404. Trash is all this tool can ever do; permanent deletion is a higher-privilege action, which is covered in Chapter 7.
+The creator field isn't blank; it's filled in confidently and uselessly, with the same name for everyone. You can't tell who filed which issue, can't audit a single attendee, and couldn't revoke one person without cutting off everyone. The key is also a kitchen sink: `escalate_ticket` only needs to create one issue, but it holds the power to read, edit, and delete anything at the agent's discretion.
+
+#### 3. Customer PII is exposed in Linear.
+
+Look at the issue content. The ticket was copied in verbatim, so a customer's social security number and credit card are now exposed in engineering's issue tracker. Nothing masked Personally Identifiable Information (PII), because nothing in the MCP server knows it should.
+
+## Clean up after yourself
+
+Ask your agent to use the `delete_issue` tool on the issue you just filed. That trashes the issue in the shared workspace, and demonstrates the danger of API keys again: the same credential that *created* the issue can also *delete* it at will.
+
+<Aside type="note" title="What Delete does in Linear">
+"Delete" here means **trash** because Linear soft-deletes the issue, so it moves to the workspace trash (recoverable) rather than vanishing. If you still have the issue open, it'll reload with a small "deleted" banner instead of a 404. Trash is all this tool can ever do; permanent deletion is a higher-privilege action, which is discussed in Chapter 7.
 </Aside>
 
 ## What's next?
 
-Each of the next chapters closes one of these security gaps, addressing one thing at a time so you always know which fix did what. We'll put real authentication in front of `/mcp`, give every tool call a verifiable identity, move secrets into a vault, swap the shared Linear API key for per-user delegated access, mask the PII with an LLM, and finally write a policy that refuses to let `delete_issue` overreach.
+During the workshop, you'll close all of these security gaps, addressing one thing at a time so you always know which fix did what. You'll put real authentication in front of `/mcp`, give every tool call a verifiable identity, move secrets into a vault, swap the shared Linear API key for per-user delegated access, mask the PII with an LLM, and finally write a policy that refuses to let the agent overreach.
 
 <Checkpoint>
 - Your agent is connected to the server.

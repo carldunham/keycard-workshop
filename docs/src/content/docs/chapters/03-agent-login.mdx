@@ -105,6 +105,21 @@ Remember the `scopes_supported: ["mcp:tools"]` you mounted in Chapter 2? Codex r
 </Aside>
 
 </TabItem>
+<TabItem label="Cursor">
+
+Cursor reaches your HTTP endpoint using the entry you added in Chapter 0, and runs the OAuth flow when the server requires it.
+
+<Steps>
+
+1. Open **Settings** (`Cmd+Shift+J` / `Ctrl+Shift+J`) → **Features → Model Context Protocol**. When Cursor hits the now-protected server and gets a `401`, it runs discovery and surfaces `support-escalation` as needing authentication. Start the login from that panel (Cursor may also open your browser automatically when it detects the `401`).
+
+2. Your browser opens and, depending on whether you already signed in last chapter, prompts you for GitHub authentication/consent, Keycard consent, and Linear consent. Log in and approve any access requests.
+
+3. Cursor catches the callback, exchanges it for a token, and the `support-escalation` tools are available again.
+
+</Steps>
+
+</TabItem>
 </Tabs>
 
 ## Prove it works

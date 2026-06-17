@@ -112,7 +112,7 @@ You'll notice `scopesSupported: ["mcp:tools"]` in the metadata, but `requireBear
 The security risk we're addressing in this chapter is "anyone can call the tools." This gap is closed by the issuer and audience checks. Scope enforcement comes in Chapter 7 with policy. The `requireBearerAuth` middleware doesn't need it.
 </Aside>
 
-## Server now rejects anonymous calls
+## MCP server rejects anonymous calls
 
 Restart the server if it isn't already running (`npm run dev`), then use `curl` to make the same kind of anonymous call your *agent* made in Chapter 0:
 

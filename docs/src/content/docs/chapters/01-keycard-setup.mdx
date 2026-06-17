@@ -108,7 +108,7 @@ Same console object, same OAuth choreography, two different roles. The first is 
 <Aside type="note" title="Why we used Advanced options">
 With a full OpenID Connect identity provider (Okta, Google, Microsoft), the issuer URL is all you'd enter. OIDC is an identity layer on top of OAuth 2.0, and one of the things it standardizes is *discovery*: a well-known metadata document where the provider publishes its own endpoints, so Keycard can look the rest up. 
 
-GitHub's user login is plain OAuth 2.0 without discovery, so we have to tell Keycard the authorize and token endpoints explicitly. Your agent benefits from the discovery side of this in Chapter 3, when it reads *your zone's* metadata to figure out how to log in, all on its own.
+GitHub's user login is plain OAuth 2.0 without discovery, so we have to tell Keycard the authorize and token endpoints explicitly. In Chapter 3, your *agent* benefits from discovery when it reads your Keycard metadata to figure out how to log in, all on its own.
 </Aside>
 
 ### Set GitHub as the zone sign-in
@@ -121,7 +121,7 @@ GitHub's user login is plain OAuth 2.0 without discovery, so we have to tell Key
 
 </Steps>
 
-From this point on, signing into your zone means signing in with GitHub. The GitHub account you use is the identity that will appear in your audit log for the rest of the workshop, so when the log later says an agent acted on someone's behalf, "someone" is a real, named GitHub user: you.
+From this point on, signing into your Keycard zone means signing in with GitHub. The GitHub account you use is the identity that will appear in your audit log for the rest of the workshop, so when the log later says an agent acted on someone's behalf, "someone" is a real, named GitHub user: you.
 
 ## Create the Keycard application
 
@@ -156,13 +156,15 @@ In this chapter, we're only building the MCP server application, which will be a
 </Steps>
 
 <Aside type="note" title="Consent: required vs. implicit">
-**Required** means the first time an agent connects on your behalf, you have to explicitly approve what it's asking for, in your browser, before any token is minted. **Implicit** skips that screen. We want the consent dialog because your (the user's) approval builds the delegation story, and you'll walk through it deliberately in Chapter 3.
+**Required** consent means the first time an agent connects on your behalf, you have to explicitly approve what it's asking for, in your browser, before any token is minted. 
+
+**Implicit** consent skips that screen. We want the consent dialog because your (the user's) approval builds the delegation story, and you'll walk through it deliberately in Chapter 3.
 </Aside>
 
 <Aside type="tip" title="Workload Identity vs. Client ID & Secret">
-The client secret is the only secret that remains on disk in this workshop. In production, use Workload Identity Federation (WIF). Workload identity is more secure because it has no long-lived secret to leak and uses short-lived, cryptographically verified tokens. However, its security comes from the deployment platform, which verifies the software environment and attests to its trusted state. 
+The client secret is the only secret that remains on disk in this workshop. In production, use Workload Identity Federation (WIF). Workload identity is more secure because it has *no long-lived secret* and uses short-lived, cryptographically verified tokens. However, its security comes from the deployment platform, which verifies the software environment and attests to its trusted state. 
 
-Since we aren't deploying our MCP server in this workshop, we must use client ID and secret for local dev. When deploying, choose workload identity instead of client credentials and configure it in your deployment environment. We'll touch on WIF again much later.
+Since we aren't deploying our MCP server in this workshop, we must use client ID and secret for local dev. When deploying, choose workload identity instead of client credentials and configure it in your deployment environment. We'll touch on WIF again later.
 </Aside>
 
 ## Register the four resources
@@ -293,12 +295,12 @@ The `actor=app` parameter tells Linear to authorize the OAuth app as an *agent a
 </Aside>
 
 <Aside type="caution" title="Login (OpenID Connect) vs. OAuth providers">
-Linear does not provide identity with their OAuth apps, only API access. If you set your zone sign in configuration to the Linear provider, no one would be able to sign in, because Linear's OAuth app doesn't return user info. That's why we use GitHub Login for authentication and Linear OAuth for API authorization. The two roles are different, and not every provider can do both.
+Linear does not provide identity with their OAuth apps, only API access. If you set your Keycard zone sign-in configuration to the Linear provider, no one would be able to authenticate, because Linear's OAuth app doesn't support OIDC user info. That's why we use GitHub Login for authentication and Linear OAuth for API authorization. The two roles are different, and not every provider can do both.
 </Aside>
 
-## Wire up the dependencies
+## Connect application dependencies
 
-Now that your resources are configured, tell Keycard your application is allowed to ask for them. An application **provides** its own endpoints and **depends on** everything it accesses, including those same endpoints. Without a dependency, no credential for that resource can be issued for it.
+Now that your resources are configured, tell Keycard your MCP application is allowed to ask for them. An application **provides** its own endpoints and **depends on** everything it accesses, including those same endpoints. Without a dependency, no credential for that resource can be issued for it.
 
 <Steps>
 

@@ -24,7 +24,7 @@ That restores the tracked files; your `.env` and `node_modules` are untracked an
 
 ## Jump to an in-between checkpoint (Chapters 2, 4, 5)
 
-Materialize the checkpoint for the chapter you're stuck in. It lands in `_recovery/` (which git ignores, so it never disturbs your working copy):
+From the repo root, materialize the checkpoint for the chapter you're stuck in. It lands in `_recovery/` (which git ignores, so it never disturbs your working copy):
 
 ```sh
 scripts/generate-checkpoints.sh 4                        # the chapter you're stuck in (or a tag like cp-2)
