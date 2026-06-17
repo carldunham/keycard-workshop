@@ -23,8 +23,10 @@ function requireEnv(name: string): string {
 // Credentials). These authenticate the *app* to your zone's token endpoint, so
 // Keycard knows which registered application is asking before it honors an
 // exchange. They identify the server; the subject token identifies the caller.
+// APP_CLIENT_ID is exported so the escalation can stamp which app filed an issue.
+export const APP_CLIENT_ID = requireEnv("KEYCARD_CLIENT_ID");
 const exchangeClient = new TokenExchangeClient(requireEnv("KEYCARD_URL"), {
-  clientId: requireEnv("KEYCARD_CLIENT_ID"),
+  clientId: APP_CLIENT_ID,
   clientSecret: requireEnv("KEYCARD_CLIENT_SECRET"),
 });
 

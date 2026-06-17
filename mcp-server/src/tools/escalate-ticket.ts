@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { APP_CLIENT_ID } from "../keycard.js";
 import { createIssue, getLabelIds } from "../linear.js";
 import { EntityTypeSchema, maskTicket } from "../pii.js";
 import { getTicket } from "../tickets.js";
@@ -82,10 +83,10 @@ export function registerEscalateTicket(server: McpServer): void {
         `**Plan:** ${ticket.plan_tier} · **Severity:** ${ticket.severity}`,
         `**Support ticket:** ${ticket.id}`,
         "---",
-        // Server-built from the verified token, so the agent can't forge or
-        // omit its own attribution. auth.clientId is the same identifier the
-        // Keycard audit log records as the actor for this delegation.
-        `Filed by agent \`${auth.clientId}\` via Support Escalation MCP`,
+        // The app's own client id — the actor on every credential exchange in
+        // the audit log, and the value in your .env (KEYCARD_CLIENT_ID). Built
+        // server-side, so the footer can't be forged by the agent or caller.
+        `Submitted by Keycard app \`${APP_CLIENT_ID}\` via Support Escalation MCP`,
       ].join("\n\n");
 
       const priority = PRIORITY_BY_SEVERITY[ticket.severity];

@@ -20,13 +20,13 @@ The API key collapsed two different questions into one static credential:
 1. **Keycard delegation: on whose behalf?** Every exchange holds the caller's token as the subject. The audit log attributes each credential to your application, acting on *your* behalf. This has been implemented since Chapter 4.
 2. **Linear attribution: who does Linear say did it?** Your Linear OAuth token acts as the real Linear user who authorized it — you. So Linear attributes the issue to your actual account natively: no synthetic name, no shared key, just you as the author.
 
-Because the issue is now authored by you and not a bot, the fact that an *agent* filed it on your behalf would be invisible on the issue itself. So the server appends a one-line footer to the issue body naming the agent that acted — its client ID, the same identifier the audit log records as the actor. The human is the author, the agent is named in the footer, and Keycard's audit log holds the full delegation chain.
+Because the issue is now authored by you and not a bot, the fact that an *agent* filed it on your behalf would be invisible on the issue itself. So the server appends a one-line footer to the issue body naming the Keycard application's client ID, the entity that is acting on the human's behalf. The human is the author, the agentic client is named in the footer, and Keycard's audit log proves the delegation chain.
 
 ## Add Linear OAuth token exchange
 
 - **`src/keycard.ts`** adds an optional scope parameter: `exchangeForCredential(subjectToken, resource, scope?)`. Vault exchanges don't pass scope because their scope is predefined on creation. OAuth access requests support scopes to limit permissions.
 - **`src/linear.ts`** changes `requireEnv("LINEAR_API_KEY")` to a token exchange for `https://api.linear.app` with *only* the scope that *one* task requires.
-- **The tools** thread `auth` through to the Linear functions, the same way the ticket reads already do. `escalate_ticket` also appends the agent footer (`auth.clientId`) to the issue body.
+- **The tools** thread `auth` through to the Linear functions, the same way the ticket reads already do. `escalate_ticket` also appends a footer that identifies the app that acted on behalf of the user.
 - **`.env`** loses the Linear API key.
 
 Linear's personal API keys are sent as a bare `Authorization` header. OAuth access tokens use the `Bearer` prefix.
@@ -51,11 +51,11 @@ LINEAR_API_URL=https://api.linear.app
 <AgentPrompt>
 Replace the shared Linear API key with per-request Keycard token exchange, scoped per operation.
 
-In src/keycard.ts, give exchangeForCredential a third optional parameter scope (a string), passed through to exchangeClient.exchangeToken alongside subjectToken and resource. Update the function's doc comment to document scope (vault exchanges don't pass one; OAuth exchanges request exactly what the calling tool needs, and the request is recorded in the audit log and evaluated by zone policy) and drop its aside that OAuth resources come in a later chapter, since that chapter is now. Don't change anything else in the file.
+In src/keycard.ts, give exchangeForCredential a third optional parameter scope (a string), passed through to exchangeClient.exchangeToken alongside subjectToken and resource. Update the function's doc comment to document scope (vault exchanges don't pass one; OAuth exchanges request exactly what the calling tool needs, and the request is recorded in the audit log and evaluated by zone policy) and drop its aside that OAuth resources come in a later chapter, since that chapter is now. Also export the app's client id as a named const APP_CLIENT_ID, reading KEYCARD_CLIENT_ID with the existing requireEnv (the same client id already used to build the exchange client), so the escalate tool can stamp which app filed an issue. Make no other changes to the file.
 
 In src/linear.ts: remove the LINEAR_API_KEY usage entirely. Add a module constant LINEAR_API_URL read once from the environment with requireEnv (it is the resource identifier registered in the zone, exact string match — and not a secret, so it lives in .env like SUPABASE_URL and ANTHROPIC_API_URL) and derive the GraphQL URL from it by appending "/graphql". Move LINEAR_TEAM_ID to a module-level constant read once with requireEnv too. Rename linearRequest's first parameter to accessToken and send it as "Bearer " + accessToken in the Authorization header (the old personal API key was sent bare; OAuth tokens take the Bearer prefix; update the comment). Give getLabelIds, createIssue, and trashIssue a final auth parameter (AuthInfo). At the top of getLabelIds, exchange auth.token for LINEAR_API_URL with scope "read" (the lookup is a read, so it requests the read scope — the narrowest Linear scope that authorizes the labels query; there is no labels-only scope). At the top of createIssue, exchange auth.token for LINEAR_API_URL with scope "issues:create", then create the issue with teamId, title, description, priority, and labelIds in the issueCreate input — no createAsUser, because the token acts as the authorizing user and Linear attributes the issue to them natively. At the top of trashIssue, exchange with scope "write" (trashing edits an existing issue, which is write territory).
 
-In src/tools/escalate-ticket.ts, pass the existing auth value to getLabelIds and createIssue, and append a footer to the issue description: after the support-ticket line, add a "---" divider element and a line built as a template literal `Filed by agent ${auth.clientId} via Support Escalation MCP` (use the verified auth.clientId — the agent's client identity, the same one the audit log records). If the registrar's doc comment still claims Linear gets the shared key for one more chapter, remove that sentence (it may already be gone — leave the rest of the comment as is). In src/tools/delete-issue.ts, change the handler signature to (args, extra), guard extra.authInfo exactly the way escalate-ticket.ts does, and pass it to trashIssue. No other changes to the tools.
+In src/tools/escalate-ticket.ts, pass the existing auth value to getLabelIds and createIssue, and append a footer to the issue description: after the support-ticket line, add a "---" divider element and a line built as a template literal `Submitted by Keycard app ${APP_CLIENT_ID} via Support Escalation MCP`, importing APP_CLIENT_ID from ../keycard.js (the app's KEYCARD_CLIENT_ID — the actor recorded on every credential exchange). If the registrar's doc comment still claims Linear gets the shared key for one more chapter, remove that sentence (it may already be gone — leave the rest of the comment as is). In src/tools/delete-issue.ts, change the handler signature to (args, extra), guard extra.authInfo exactly the way escalate-ticket.ts does, and pass it to trashIssue. No other changes to the tools.
 
 In .env and .env.example, delete LINEAR_API_KEY and its entire warning comment block. Keep LINEAR_TEAM_ID; it's config, not a credential.
 
@@ -123,7 +123,7 @@ Restart the MCP server (`npm run dev`) and re-run the Chapter 0 prompt one more 
 Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
 </AgentPrompt>
 
-Open the issue. Your work from Chapter 5 still produces an engineering-friendly title, masked PII, and appropriate labels. Under **Activity**, you should now see that the issue was created by *you* — your real Linear account, because the token that created it acted as you. And at the bottom of the description, a footer names the agent that filed it on your behalf. Your token was the subject of every exchange that built this issue. In the shared Linear workspace, everyone in the room now sees their own Linear identity on their issues, instead of the one shared `learn@keycard.ai` the API key stamped on everything.
+Open the issue. Your work from Chapter 5 still produces an engineering-friendly title, masked PII, and appropriate labels. Under **Activity**, you should now see that the issue was created by *you* under your authorized Linear account. At the bottom of the description, a footer identifies the app that filed the issue on your behalf. Your token was the subject of every exchange that built this issue. In the shared Linear workspace, everyone now sees their own Linear identity on their issues, instead of the one shared API key that belongs to `learn@keycard.ai`.
 
 Then clean up after yourself. This is also a test:
 
@@ -149,7 +149,7 @@ In Chapter 4, the audit log told you *who touched what*. The Linear events add *
 
 <Checkpoint>
 - `LINEAR_API_KEY` is gone from `.env`, and escalation still works end to end. 
-- The Linear issue is authored by your real Linear account (the token acted as you), with a footer naming the agent that filed it.
+- The Linear issue is authored by your Linear account, with a footer identifying the app that acted on your behalf.
 - The issue title and body are Chapter 5's masked rewrite.
 - `delete_issue` still succeeds via an honest `write` request. 
 - One escalation now produces four `credentials:issue` events in your audit log, and the two Linear events carry the requested scopes.
