@@ -61,6 +61,7 @@ The MCP server uses HTTP. Connect your agent.
 
 <Tabs syncKey="agent">
 <TabItem label="Claude Code">
+In your terminal, enter the following command:
 
 ```sh
 claude mcp add --transport http support-escalation http://localhost:8000/mcp
@@ -72,6 +73,7 @@ claude mcp add --transport http support-escalation http://localhost:8000/mcp
 Claude Desktop only launches stdio servers, so you bridge to the HTTP endpoint with `mcp-remote`. Add this to `claude_desktop_config.json`, then fully quit and reopen the app:
 
 ```json
+// claude_desktop_config.json
 {
   "mcpServers": {
     "support-escalation": {
@@ -84,20 +86,16 @@ Claude Desktop only launches stdio servers, so you bridge to the HTTP endpoint w
 
 </TabItem>
 <TabItem label="Codex">
-
-Add this to `~/.codex/config.toml`:
-
 ```toml
+// ~/.codex/config.toml
 [mcp_servers.support-escalation]
 url = "http://localhost:8000/mcp"
 ```
 
 </TabItem>
 <TabItem label="Cursor">
-
-Add this to `~/.cursor/mcp.json`:
-
 ```json
+// ~/.cursor/mcp.json
 {
   "mcpServers": {
     "support-escalation": {
@@ -113,12 +111,12 @@ Then open **Settings** (`Cmd+Shift+J` / `Ctrl+Shift+J`) → **Features → Model
 </Tabs>
 
 <Aside type="caution" title="Access without authentication">
-You just connected to the MCP server without credentials or a login. The server didn't ask who you are, because it has no way to. Completely unrestricted MCP server access is the first leak.
+You just connected to the MCP server without credentials or a login. The server didn't ask who you are, because it has no way to. Unrestricted MCP server access is the first security problem.
 </Aside>
 
 ## Discover available tools
 
-First, ask your agent what tools are available:
+Ask your agent what tools are available from the MCP server:
 
 <AgentPrompt>
 List the tools the support-escalation server exposes.

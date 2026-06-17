@@ -81,6 +81,11 @@ export function registerEscalateTicket(server: McpServer): void {
         "---",
         `**Plan:** ${ticket.plan_tier} · **Severity:** ${ticket.severity}`,
         `**Support ticket:** ${ticket.id}`,
+        "---",
+        // Server-built from the verified token, so the agent can't forge or
+        // omit its own attribution. auth.clientId is the same identifier the
+        // Keycard audit log records as the actor for this delegation.
+        `Filed by agent \`${auth.clientId}\` via Support Escalation MCP`,
       ].join("\n\n");
 
       const priority = PRIORITY_BY_SEVERITY[ticket.severity];

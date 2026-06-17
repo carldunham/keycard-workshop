@@ -7,15 +7,15 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-Back in Chapter 0, your agent may have hesitated before escalating that ticket. It saw the card number and the SSN, warned you, and maybe offered to redact them. Then it couldn't, because the `escalate_ticket` tool takes only a ticket ID. Then the MCP server builds the issue content from the data. 
+Back in Chapter 0, your agent may have hesitated before escalating that ticket. It saw the card number and the SSN, warned you, and maybe offered to redact them. But it couldn't, because the `escalate_ticket` tool takes only a ticket ID. The MCP server then builds the issue content from the data. 
 
 <Aside type="caution" title="Agents ≠ security">
 An agent's good judgment isn't a security control.
 </Aside>
 
-The data crosses the compliance boundary on the server's terms, so now you'll build the server-side solution. Before an escalation posts to Linear, an LLM intervenes to craft an engineering-facing title for the issue, redacts all PII and pasted credentials, and classifies the issue using the workspace's labels. Nothing customer-typed reaches Linear unsanitized.
+The data crosses the compliance boundary on the server's terms, so now you'll build the server-side solution. Before an escalation posts to Linear, an LLM intervenes to craft an engineering-facing title for the issue, redacts all PII and pasted credentials, and classifies the issue using labels. Nothing customer-typed reaches Linear unsanitized.
 
-On the Keycard side, you already added the Anthropic API key to the vault. It never touches disk. The MCP server exchanges the caller's token for it on every escalation, the same way it gets the Supabase key. By the end of this chapter, one tool call produces *two* attributed credential events in your audit log.
+On the Keycard side, you already added the Anthropic API key to the vault in Chapter 1. It never touches disk. The MCP server exchanges the caller's token for it on every escalation, the same way it gets the Supabase key. By the end of this chapter, one tool call produces *two* attributed credential events in your audit log.
 
 ## Server-side LLM
 

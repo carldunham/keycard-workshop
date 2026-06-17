@@ -171,7 +171,7 @@ Since we aren't deploying our MCP server in this workshop, we must use client ID
 
 A **resource** is anything an agent gets a credential for: your own MCP server, a database, or a third-party service. Registering the resource tells Keycard "you will mint, store, broker, govern, and audit credentials for this entity."
 
-The server touches five. Four you'll register now; the fifth (OpenID Connect UserInfo) ships with every zone, and joins as a dependency at the end of this chapter:
+The server touches four resources, all of which you'll register now:
 
 {/* Authored as HTML: GFM markdown tables don't render in .mdx in this Starlight setup (they work in .md). */}
 <table>
@@ -262,10 +262,10 @@ You'll add the instructor-provided Anthropic API key to the Keycard vault as wel
 
 </Steps>
 
-<Aside type="note" title="Anthropic API key will be deleted after the workshop">
+<Aside type="caution" title="Anthropic API key will be deleted after the workshop">
 The Anthropic API key is a temporary, limited key created just for this workshop. It will be deleted afterward. If you want to keep playing with the code after the workshop, sign up for your own free [Anthropic](https://platform.claude.com/) account and create a new API key to replace ours in the vault.
 
-If you have your own Anthropic API key, you can use it for the workshop now.
+If you already have your own Anthropic API key, you can use it for the workshop now.
 </Aside>
 
 ### Linear, behind OAuth
@@ -286,15 +286,9 @@ Linear is also in Keycard's resource catalog, so the Keycard configuration is mo
 
 3. Fill in the **Client ID** and **Client Secret** from the Linear OAuth app you just created, and set the scopes: `read`, `write`, (both pre-filled) and `issues:create`. Click Add Linear API. Verify your new Linear API resource has appeared in the resource list.
 
-4. Now go to **Providers**. A new Linear provider was automatically provisioned for you. Click it, then open **Advanced options**, find **Authorization Parameters**, click "Add parameter", and add: key `actor`, value `app`. Save changes.
-
 </Steps>
 
-<Aside type="note" title="What is actor=app?">
-The `actor=app` parameter tells Linear to authorize the OAuth app as an *agent actor*: issues it creates get attributed to the app's identity, with the delegating human displayed alongside ("User (via App)"). It's Linear's recommended pattern for agents. You'll see it again in Chapter 6.
-</Aside>
-
-<Aside type="caution" title="Login (OpenID Connect) vs. OAuth providers">
+<Aside type="tip" title="Login (OpenID Connect) vs. OAuth providers">
 Linear does not provide identity with their OAuth apps, only API access. If you set your Keycard zone sign-in configuration to the Linear provider, no one would be able to authenticate, because Linear's OAuth app doesn't support OIDC user info. That's why we use GitHub Login for authentication and Linear OAuth for API authorization. The two roles are different, and not every provider can do both.
 </Aside>
 
@@ -306,9 +300,7 @@ Now that your resources are configured, tell Keycard your MCP application is all
 
 1. Open **Applications** → **Keycard Workshop MCP Client** → **Dependencies** → **Add dependency**.
 
-2. Check all four resources: **Anthropic API**, **Linear API**, **Supabase Database**, and **Workshop MCP Server**.
-
-3. In addition, select **OpenID Connect UserInfo**. Keycard provides this OIDC endpoint for user identity information. Chapter 6 uses it to put the human's name on Linear issues. Click Connect (5).
+2. Check all four resources: **Anthropic API**, **Linear API**, **Supabase Database**, and **Workshop MCP Server**, then click Connect.
 
 </Steps>
 
@@ -323,6 +315,6 @@ Your MCP server is still in its initial, insecure state. You've configured Keyca
 - Keycard has 4 new registered resources: 
    - your MCP endpoint at `http://localhost:8000/mcp` on the Zone Provider,
    - Supabase and Anthropic API with keys stored in the vault, and
-   - Linear API authorized by an OAuth provider with `actor=app` set and scopes `read`, `issues:create`, `write`. 
-- The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on five resources (including the prepopulated OpenID Connect UserInfo resource), and its client credentials are sitting in your `.env` waiting for Chapter 4.
+   - Linear API authorized by an OAuth provider with scopes `read`, `issues:create`, `write`. 
+- The Keycard Workshop App exists with consent required, provides the MCP resource, and depends on four resources, and its client credentials are sitting in your `.env` waiting for Chapter 4.
 </Checkpoint>

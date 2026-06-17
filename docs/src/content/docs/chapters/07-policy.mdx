@@ -110,7 +110,7 @@ If your MCP server isn't still running, run `npm run dev` and then repeat the Ch
 Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
 </AgentPrompt>
 
-Open the created Linear issue, verify it contains what you expect (the same as Chapter 6). Five token exchanges ran. Four of them were untouched by your new policy because they were not for the Linear API resource. The Linear requests for `read` and `issues:create` both had scopes within the allowlist.
+Open the created Linear issue, verify it contains what you expect (the same as Chapter 6). Four token exchanges ran. Two of them were untouched by your new policy because they were not for the Linear API resource. The Linear requests for `read` and `issues:create` both had scopes within the allowlist.
 
 Next, repeat the delete prompt:
 
@@ -140,7 +140,7 @@ Try requesting `admin` scopes to delete the issue. The policy still forbids any 
 
 Here are the mechanisms you used to achieve least privilege for Linear:
 
-1. **Linear's own model** is the platform layer. The workshop OAuth app authorizes with `actor=app`, and Linear makes `admin` structurally unavailable to app actors. Permanent deletion was never on the table, no matter what anyone requests.
+1. **Linear's own model** is the platform layer. Your Linear OAuth app was granted only `read`, `write`, and `issues:create` — never `admin`. Permanent deletion, which Linear gates behind `admin`, was never on the table, no matter what anyone requests.
 2. **Your forbid unless policy** is the governance layer. Anything beyond what your agent and MCP server demonstrably need is refused at credential issuance and audited.
 3. **Your code** is the application layer. Policy operates at scope level; it can't read ticket contents. Policy allows `issues:create` whether the content is masked or raw. This is why the PII rewrite in Chapter 5 lives in the server. Anything more granular than a scope is the code's job.
 
@@ -148,7 +148,7 @@ No single layer covers the others' blind spots, and none of them needs to. The p
 
 <Checkpoint>
 - Your active policy set is your own: the three platform defaults plus `limit-linear-scopes`, a resource-pinned forbid capping Linear exchanges to `read` and `issues:create`.
-- Escalation runs exactly as it did in Chapter 6 with five token exchanges. 
+- Escalation runs exactly as it did in Chapter 6 with four token exchanges. 
 - `delete_issue` is denied with an error naming your policy, the forbidden `write` exchange is audit logged with full attribution and policy details, and no scope outside the allowlist can be exchanged for a Linear credential.
 - The MCP server code didn't change. It is complete. 
 </Checkpoint>

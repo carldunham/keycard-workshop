@@ -142,12 +142,12 @@ You can delete `tickets.json` from the `data/` folder now because nothing reads 
 Finally, **why not OAuth**? Different providers support different types of OAuth apps that have different capabilities. Supabase's OAuth *only* covers their Management API (creating projects, not querying rows), so that leaves us with static keys, which are precisely what vaults are for. Supabase also supports workload identity federation, so a production deployment should retire this static key entirely.
 </Aside>
 
-<Aside type="note" title="Vault in dev, no secrets in prod">
-A **vault** resource is needed when Keycard stores a secret some other system issued: Supabase minted this key, Anthropic minted the API key you'll add in the next chapter. Vault is the right tool when the downstream service requires static credentials, and this workshop uses it because the stronger alternative, **workload identity**, needs every identity issuer registered. Provisioning one workload identity with every attendee's issuer is brittle and risky. 
+<Aside type="caution" title="Vault in dev, no secrets in prod">
+A **vault** resource is needed when Keycard stores a secret some other system issued: Supabase minted this key, Anthropic minted the API key you'll add in the next chapter. Vault is the right tool when the downstream service requires static credentials, and this workshop uses it because the stronger alternative, **workload identity**, needs every identity issuer registered. Provisioning one workload identity with every workshop attendee's issuer is brittle and risky. 
 
-In a production deployment, you'd only have *your* Keycard issuer, so you should prefer WIF. The running service proves what it is to Keycard cryptographically, and no static secret exists anywhere. You've already seen WIF offered as a credential option for Keycard applications (Workload Identity, right above Client ID & Secret). You'll see a deployed, zero-secret, production version of this exact server in the final chapter. 
+In a production deployment, you'd only have *your* Keycard issuer, so you should prefer WIF. The running service proves what it is to Keycard cryptographically, and no static secret exists anywhere. You've already seen WIF offered as a credential option for Keycard applications (Workload Identity, right above Client ID & Secret).
 
-Until then, local dev keeps *one* secret (your MCP client application credentials). All other secrets are stored in the vault.
+For the workshop, local dev holds *one* secret (your MCP client application credentials), which should be changed to workload identity if deployed. All other secrets are stored in the vault.
 </Aside>
 
 ## Run the prompt
