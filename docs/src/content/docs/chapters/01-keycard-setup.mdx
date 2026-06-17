@@ -188,7 +188,7 @@ The server touches four resources, all of which you'll register now:
 
 Two of these come from the instructor: the Supabase project URL with its secret API key, and an Anthropic API key. You'll create your _own_ OAuth app for Linear shortly.
 
-<Aside type="note" title="Bring your own resources">
+<Aside type="tip" title="Bring your own resources">
 You can also use your own free [Supabase](https://supabase.com/dashboard) project (run `data/seed.sql` from the `mcp-server/` reference folder in its SQL Editor, then create a **secret key** under Settings → API Keys and note the project URL) and your own Anthropic API key. You'll create the Linear OAuth app yourself either way (next section), but if you're not in the [shared workshop workspace](https://linear.app/keycard-workshop/), you can use your own Linear workspace.
 </Aside>
 
@@ -210,7 +210,7 @@ You can also use your own free [Supabase](https://supabase.com/dashboard) projec
 
 4. Set the **Credential Provider** to the **Zone Provider**, and create the resource.
 
-   <Aside type="caution" title="Zone Credential Providers">
+   <Aside type="caution" title="Different types of Zone Credential Providers">
    Your zone offers several credential providers, and it's easy to pick the wrong one here. Your MCP server is *your own* endpoint, so Keycard itself issues and verifies its tokens. That's the Zone Provider. 
    
    If you point your own custom resource at a third-party OAuth provider (like GitHub Login or the Linear provider you'll create shortly), Keycard tries to run *that* provider's login flow for your own server, and token issuance breaks in confusing ways. Use the Zone Provider for things you build, and use third-party providers only for the third parties' own APIs.
