@@ -197,7 +197,7 @@ Two independent identity layers, taught together in the Linear chapter:
 Cedar gates **credential issuance**, not GraphQL mutations — the lever is the requested scope. The cap is an allowlist (not a `write` blocklist: a blocklist misses `admin`, typos, and future scopes), and it's a **forbid**, as built and live in the zone:
 
 ```cedar
-@id("linear-scope-cap")
+@id("limit-linear-scopes")
 forbid (principal, action, resource)
 when {
   resource has identifier &&
