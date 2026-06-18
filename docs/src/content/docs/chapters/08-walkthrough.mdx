@@ -1,0 +1,12 @@
+---
+title: "Chapter 8: The finished server"
+description: Trace the whole delegation chain end to end and read the audit log you built.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+
+A victory lap, and a chance to see the whole picture at once. We'll trace a single escalation all the way through: you sign in, your agent calls the server with your token, the server exchanges it for scoped credentials to Supabase, Anthropic, and Linear, the PII gets masked, and the issue lands attributed to you.
+
+Then we read the audit log together. Every hop is there, every credential is scoped, and `.env` is nearly empty. Compare that to the Chapter 0 version you started with.

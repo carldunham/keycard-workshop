@@ -1,0 +1,150 @@
+---
+title: "Chapter 7: Block overreach with policy"
+description: Write a zone policy that caps what your server can request for Linear, and watch it deny an over-reaching delete with the receipt in the audit log.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+At the end of Chapter 6 your agent deleted an issue and the request succeeded, because nothing in Keycard refuses anything yet. The scope on each exchange is *recorded* and *evaluated*, but Keycard has no opinionated policy, so a request for `write` succeeds. So would a request for `admin`, or a scope that doesn't even exist. Try it sometime: with no policy in the way, the exchange happily returns a credential scoped to whatever was requested.
+
+In this chapter, you'll write a policy in the [Cedar](https://www.cedarpolicy.com/) policy language, activate it, and re-run the two tool calls from Chapter 6. Escalation will still work, but delete gets denied before credential issuance. The resulting error names the policy, and the audit log clearly shows what happened. There are no code changes in this chapter; you finished building the `support-escalation` MCP server in Chapter 6.
+
+## Where policy operates
+
+Keycard policy gates **credential issuance**, the moment your MCP server asks Keycard to exchange the caller's token for a Linear credential. It isn't between your server and Linear's API endpoint, and it doesn't parse mutations. Policy reads your tool request. This is why the token exchange is where enforcement takes place. It's also why the hard-coded scope request in each tool function (`read`, `issues:create`, `write`) matters for greater access control.
+
+## Permitted by default
+
+Before writing a policy, go look at the currently active default policies.
+
+<Steps>
+
+1. In [console.keycard.ai](https://console.keycard.ai), open **Policies**. The **Policy Sets** tab shows one set marked **Active Policy Set**: `default-zone-policies`. Every zone ships with these policies, and they've been granting access on every exchange in the workshop so far.
+
+2. Click on the policy set. There are three small, straightforward platform-managed policies:
+
+   - **`default-app-delegation`**: permits an application `when { context.on_behalf == true }`. This permits any token exchange made on behalf of an authenticated user, for any resource, with any scopes.
+   - **`default-app-direct-access`**: permits an application when `principal.dependencies.contains(resource)`. This permits direct access to resources that are in an application's dependency list.
+   - **`default-user-grants`**: `permit (principal is Keycard::User, action, resource);` Users who have granted consent can access resources.
+
+</Steps>
+
+<Aside type="caution" title="Default policies permit everything">
+The `default-app-delegation` policy is why everything has *Just Worked*. It's why your audit log's `scopes` have no meaningful impact on access control. 
+</Aside>
+
+When `delete_issue` asks for `write`, the delegation permit fires (your app, acting for you, on behalf is true) and Keycard issues the credential. The default policies don't look at scopes. The defaults are *grants*; whatever was requested gets issued. If you want governance, you must write it.
+
+## Forbid overrides permit
+
+**Cedar allows a request if *any* permit matches it, and permits can't subtract.** If you write a policy that permits only `issues:create` and `read` scopes, a `write` request still succeeds because the broad permit afforded by `default-app-delegation` still matches. Your policy just agrees extra hard about requests that were already allowed, and has nothing to say about the ones you want to deny.
+
+<Aside type="note" title="Keep the default policies">
+The default policies allow Keycard to function as an identity provider for your agents. They allow your MCP server to get credentials for the resources it needs. If you don't include the default policies in your policy set, Keycard will deny every request by default. You'll have to re-add permits for every single thing you want back. That is a brittle maintenance nightmare.
+</Aside>
+
+On the other hand, `forbid` always wins: one matching forbid overrides every matching permit. The policy you'll write is *forbid, unless*. You'll refuse any Linear exchange whose requested scopes are *not* in the list of allowed scopes.
+
+## Write the policy
+
+<Steps>
+
+1. Go to **Policies** → **All policies** → **Create policy**.
+
+2. Name the new policy `limit-linear-scopes`, with a description like `Forbid all Linear API scopes except read and issues:create`.
+
+3. The Visual builder is fine for simple rules, but this policy reads better as Cedar code. Switch the editor to **Cedar** and paste:
+
+   ```cedar
+   @id("limit-linear-scopes")
+    forbid (principal, action, resource)
+    when
+    {
+      (resource has identifier) &&
+      ((resource.identifier) == "https://api.linear.app")
+    }
+    unless
+    {
+      (context has scopes) &&
+      (["read", "issues:create"].containsAll(context.scopes))
+    };
+   ```
+
+5. Click **Validate**. The console checks the Cedar against Keycard's policy schema. Saving is disabled until your policy passes validation. After validating, click Publish Policy.
+
+</Steps>
+
+This policy *forbids Linear exchanges unless every requested scope is in the allowlist.* It only applies to the Linear resource, leaving access to other resources unrestricted.
+
+<Aside type="tip" title="Tune policies to your needs">
+Cedar is a powerful policy language. You can use the Visual editor and policy tester to experiment with Keycard's policy schema. You can create policies that restrict access based on specific applications, resources, user attributes, and more.
+</Aside>
+
+## Activate a new policy set
+
+Policies run as part of a **policy set**. Only one policy set can be active per Keycard zone. Your new set needs the three default policies *along with* your `limit-linear-scopes`. Otherwise, every other request in the zone gets denied.
+
+<Steps>
+
+1. Go to **Policies** → **Policy Sets** → **New Policy Set**. Name it something you'll recognize, like `workshop-policy-limit-linear-access`.
+
+2. Click **Add policy...** and add the three default policies plus your new `limit-linear-scopes`.
+
+3. Click **Publish as Candidate**, and confirm the publish. Policy sets are versioned and immutable once published; the candidate is version 1 of your new policy set.
+
+4. After publishing, click **Activate** and then confirm. Your set is now active (and the previous default set is deactivated).
+
+</Steps>
+
+## Run the prompt
+
+If your MCP server isn't still running, run `npm run dev` and then repeat the Chapter 0 prompt:
+
+<AgentPrompt>
+Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
+</AgentPrompt>
+
+Open the created Linear issue, verify it contains what you expect (the same as Chapter 6). Four token exchanges ran. Two of them were untouched by your new policy because they were not for the Linear API resource. The Linear requests for `read` and `issues:create` both had scopes within the allowlist.
+
+Next, repeat the delete prompt:
+
+<AgentPrompt>
+Delete the Linear issue you just created with delete_issue.
+</AgentPrompt>
+
+This time the tool fails, and your agent shares why.
+
+Denial happened at the token exchange request evaluation, before any downstream Linear call. Policy said no, so the credential was never issued. The tool fails closed, and the issue stays in Linear. There are no over-privileged tokens floating around that could be used or stolen. 
+
+Try requesting `admin` scopes to delete the issue. The policy still forbids any scope outside its allowlist, even if the MCP server doesn't know about it.
+
+## View the denial in the audit log
+
+<Steps>
+
+1. Open your Keycard **Audit Log**. The newest Linear `credentials:issue` entry clearly failed.
+
+2. Open it to see **Status: Failure**. The Actor Details show the same two-identity chain (your application + you) as every successful exchange. Denials get full attribution: *who* was refused matters as much as who was approved.
+
+3. Check the raw Request information: the `attributes` block shows `"scopes": ["write"]` along with error information and messaging. The error message cites the policy set and version that denied the request. Below `attributes`, the credential details show no `credential_type`, no expiration, and no `scopes` because the Linear API credential was never issued.
+
+</Steps>
+
+## Three layers of least privilege
+
+Here are the mechanisms you used to achieve least privilege for Linear:
+
+1. **Linear's own model** is the platform layer. Your Linear OAuth app was granted only `read`, `write`, and `issues:create` — never `admin`. Permanent deletion, which Linear gates behind `admin`, was never on the table, no matter what anyone requests.
+2. **Your forbid unless policy** is the governance layer. Anything beyond what your agent and MCP server demonstrably need is refused at credential issuance and audited.
+3. **Your code** is the application layer. Policy operates at scope level; it can't read ticket contents. Policy allows `issues:create` whether the content is masked or raw. This is why the PII rewrite in Chapter 5 lives in the server. Anything more granular than a scope is the code's job.
+
+No single layer covers the others' blind spots, and none of them needs to. The platform bounds what's possible, policy bounds what's permitted, and code handles what's left. Now you've built this workshop's full least privilege story.
+
+<Checkpoint>
+- Your active policy set is your own: the three platform defaults plus `limit-linear-scopes`, a resource-pinned forbid capping Linear exchanges to `read` and `issues:create`.
+- Escalation runs exactly as it did in Chapter 6 with four token exchanges. 
+- `delete_issue` is denied with an error naming your policy, the forbidden `write` exchange is audit logged with full attribution and policy details, and no scope outside the allowlist can be exchanged for a Linear credential.
+- The MCP server code didn't change. It is complete. 
+</Checkpoint>

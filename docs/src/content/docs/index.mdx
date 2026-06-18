@@ -1,18 +1,18 @@
 ---
-title: Build a secure MCP server
-description: A hands-on workshop. Build an LLM-enhanced MCP server, then protect it and everything it touches with Keycard.
+title: Secure a support-escalation MCP server
+description: A hands-on workshop. Start with an MCP server that works and leaks, then lock it and everything it touches down with Keycard.
 template: splash
 hero:
-  tagline: In a few hours you'll build a custom MCP server, wire it to a real datastore and Linear, mask PII with an LLM, and lock the whole thing down with Keycard using token exchange, scopes, and policy. From scratch.
+  tagline: "You start with an MCP server that already works, and already leaks. Over the next couple of hours you'll close every leak with Keycard: real authentication, per-user delegation, vaulted secrets, and a policy that blocks an over-reaching agent live."
   image:
     html: |
       <img src="/logo/keycard-chip.svg" alt="" width="190" height="190" style="filter: drop-shadow(0 6px 22px rgba(81,81,205,0.16));" />
   actions:
     - text: Start the workshop
-      link: /chapters/00-prerequisites/
+      link: /chapters/00-clone/
       icon: right-arrow
-    - text: What we're building
-      link: /chapters/07-walkthrough/
+    - text: See the finished server
+      link: /chapters/08-walkthrough/
       icon: document
       variant: minimal
 ---
@@ -20,35 +20,52 @@ hero:
 import AgentPrompt from '../../components/AgentPrompt.astro';
 import Checkpoint from '../../components/Checkpoint.astro';
 
-## Two questions, answered by building
+## You start with something that works. And leaks.
 
-You leave with running code and a clear answer to both:
+Most security tutorials build up from nothing, so you never quite feel the problem you're solving. This one runs the other way. You clone a small MCP server that already does its job, then you spend the workshop finding everything wrong with how it handles access, and fixing it one layer at a time.
 
-1. **How do I protect my MCP server** so only the right agents, acting for the right people, can reach it?
-2. **How do I protect the resources it talks to** (your data, Linear, anything downstream) without scattering API keys through your code?
+The server is a support tool. A support engineer points their coding agent at it to triage customer tickets and escalate the hard ones to engineering as Linear issues. It works on the first try. It's also wide open in three ways you'll learn to spot on sight.
 
-The whole thing runs on the **delegation chain**: a person signs in, their coding agent calls your server with a token, and your server exchanges that token for *least-privilege* credentials to each resource it needs. Every hop is audited. One overpermissioned action gets blocked by policy, live.
+## The scenario
 
-## The shape of what you'll build
+Support tickets are full of personal information: names, emails, the occasional pasted password or SSN. Support is allowed to hold that. Engineering's issue tracker is not. So an escalation has to cross a compliance boundary, carrying the technical problem and a ticket UUID, and leaving the customer's identity behind.
 
-A TypeScript MCP server (Express, Streamable HTTP) with three tools:
+That boundary is where everything interesting happens.
 
-- **`read_customer_records`** reads a datastore of (fake) customer PII.
-- **`create_linear_issue`** runs the data through an LLM that **masks the PII**, then posts a clean issue to Linear.
-- **`delete_linear_issue`** asks for a scope your Keycard policy **refuses to grant**. Watch it get denied.
+## What you'll secure
 
-Each chapter is a working checkpoint. If you fall behind or break something, there's a git branch you can jump to and keep going.
+The server has three tools, and three matching leaks:
+
+{/* Authored as HTML: GFM markdown tables don't render in .mdx in this Starlight setup (they work in .md). */}
+<table>
+  <thead>
+    <tr><th>Tool</th><th>What it does</th><th>The leak</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>get_support_tickets</code></td><td>Reads the support queue</td><td><code>/mcp</code> is wide open. No authentication at all.</td></tr>
+    <tr><td><code>escalate_ticket</code></td><td>Files a Linear issue from a ticket</td><td>One shared, full-access Linear key. No delegation, no least privilege.</td></tr>
+    <tr><td><code>delete_issue</code></td><td>Trashes a Linear issue</td><td>That same god key can delete anything in the workspace.</td></tr>
+  </tbody>
+</table>
+
+There's a fourth problem hiding in `escalate_ticket`: it copies the ticket into Linear verbatim, PII and all, straight across the compliance boundary.
+
+## The fix is a delegation chain
+
+Every leak above traces back to the same root cause: the server has no idea *who* is calling it, and it holds long-lived credentials that are far too powerful. Keycard replaces both.
+
+Here's the shape of it. A person signs in. Their coding agent calls your server with a token that proves who they are. Your server takes that token and exchanges it for *least-privilege* credentials to each thing it touches: the datastore, an LLM that masks the PII, and Linear. Every hop is recorded in an audit log that says "this agent, acting for this person." By the end, the shared key is gone, and when an agent reaches for a permission it shouldn't have, a policy blocks it in front of the whole room.
 
 ## How a chapter feels
 
-You'll get steps, a prompt to hand your coding agent, and a checkpoint to clear before the room moves on:
+You get a short read on *why* this chapter matters, steps to follow, a prompt to hand your coding agent, and a checkpoint to clear before the room moves on.
 
 <AgentPrompt>
-Scaffold an Express 5 server with a single `POST /mcp` route using `@modelcontextprotocol/sdk`. Register one stubbed tool called `read_customer_records` that returns two hard-coded fake records for now. Don't add any auth yet.
+Connect to the MCP server at http://localhost:8000/mcp. List the open support tickets, then escalate the critical payment one to engineering.
 </AgentPrompt>
 
 <Checkpoint>
-Your coding agent connects to the server and `tools/list` shows `read_customer_records`. Calling it returns your two placeholder records.
+Your agent lists five tickets and files a Linear issue. Then you open that issue and find a customer's SSN and card number sitting in it in plain text. That's the content leak, and it's the last thing you'll fix.
 </Checkpoint>
 
-When you're ready, [start with the prerequisites](/chapters/00-prerequisites/).
+Ready? Make sure you've got the [prerequisites](/prerequisites/), then [clone the insecure v1](/chapters/00-clone/).
