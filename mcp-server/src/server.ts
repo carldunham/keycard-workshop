@@ -83,6 +83,22 @@ app.post(
   },
 );
 
+// Stateless server: we only speak POST /mcp. Tell GET (the server->client SSE
+// stream) and DELETE (session teardown) callers so explicitly with a 405 — the
+// spec-correct "POST-only" signal. Without it Express 404s, and strict clients
+// (e.g. Cursor) treat the dead GET stream as a fatal transport error and give up.
+// Registered without requireBearerAuth: a transport-capability probe shouldn't
+// need a token.
+const methodNotAllowed = (_req: express.Request, res: express.Response) => {
+  res.status(405).set("Allow", "POST").json({
+    jsonrpc: "2.0",
+    error: { code: -32000, message: "Method Not Allowed: stateless server, use POST /mcp" },
+    id: null,
+  });
+};
+app.get("/mcp", methodNotAllowed);
+app.delete("/mcp", methodNotAllowed);
+
 const port = Number(process.env.PORT || 8000);
 app.listen(port, () => {
   console.log(`Support escalation MCP server running at http://localhost:${port}/mcp`);
