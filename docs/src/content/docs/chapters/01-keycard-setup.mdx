@@ -249,7 +249,7 @@ In this workshop, your other components are downstream third party resources. Th
 
 ### Supabase, in the vault
 
-The support tickets are moving from a static JSON file to a Supabase database in Chapter 4, and reading them requires a credential: the project's **secret API key** (the `sb_secret_…`; Supabase's older guides call its predecessor the service-role key). That key is exactly the kind of secret that usually ends up in `.env`. Instead, it goes in your zone's vault, and in Chapter 4 your server will obtain it per request, with every retrieval audited. You're registering the resource and storing the secret now; the code catches up later.
+The support tickets are moving from a static JSON file to a Supabase database in Chapter 4, and reading them requires a credential: the project's **secret API key** (the `sb_secret_…`; Supabase's older guides call its predecessor the service-role key). That key is exactly the kind of secret that usually ends up in `.env`. Instead, it goes in your Keycard vault, and in Chapter 4 your server will obtain it per request, with every retrieval audited. You're registering the resource and storing the secret (encrypted, in the vault) now; the code catches up later.
 
 <Console>
 <Steps>
@@ -264,7 +264,7 @@ The support tickets are moving from a static JSON file to a Supabase database in
 
 2. Set the **Credential Provider** to the **Zone Vault Provider** and create the resource.
 
-3. Open the resource's **Credentials** tab and click **Add credential**. Name it `SUPABASE_SECRET_KEY` and paste the secret key (provided by workshop instructors) in the Token field. The vault stores it encrypted; from here on, nothing and nobody sees it except an authorized, audited exchange.
+3. Open the resource's **Credentials** tab and click **Add credential**. Name it `SUPABASE_SECRET_KEY` and paste the secret key (provided by workshop instructors) in the Token field.
 
 </Steps>
 </Console>

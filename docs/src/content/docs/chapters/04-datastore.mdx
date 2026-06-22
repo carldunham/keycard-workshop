@@ -40,21 +40,15 @@ Keycard checks both, logs the event, and only then [releases the credential](htt
 Keycard manages the vault secret's lifecycle. Your code borrows the value for one call and discards it. Storing it in your code negates the benefit of using a vault with token exchange in the first place.
 </Aside>
 
-## Install OAuth and Supabase packages
+## Add the Supabase dependency
 
 From inside your working server directory (the same one you've been evolving since Chapter 0):
 
 <Terminal>
 ```sh frame="none"
-npm install @keycardai/oauth @supabase/supabase-js
+npm install @supabase/supabase-js@2.108.2
 ```
 </Terminal>
-
-`@keycardai/oauth` contains the `TokenExchangeClient` and `@supabase/supabase-js` is the Supabase client. 
-
-<Aside type="note">
-You technically already have `@keycardai/oauth` on disk as a dependency of `@keycardai/mcp`, but you're importing from it directly now, so it gets declared directly. Depending on packages you didn't declare is how upgrades break things.
-</Aside>
 
 ## Add the Supabase URL to `.env`
 
@@ -73,7 +67,7 @@ You are *not* adding the database credential. `SUPABASE_URL` is just an address;
 ## Implement token exchange for Supabase
 
 <AgentPrompt>
-Add per-request Keycard token exchange for the datastore. Create src/keycard.ts: read KEYCARD_URL, KEYCARD_CLIENT_ID, and KEYCARD_CLIENT_SECRET from the environment (failing clearly if any is missing), construct a single module-level TokenExchangeClient from "@keycardai/oauth", passing the issuer (KEYCARD_URL) as the first positional argument and the client credentials in the options object, and export an async function exchangeForCredential(subjectToken, resource) that calls exchangeToken with that subjectToken and resource and returns the response's accessToken. Never cache the returned credential.
+Add per-request Keycard token exchange for the datastore. Create src/keycard.ts: read KEYCARD_URL, KEYCARD_CLIENT_ID, and KEYCARD_CLIENT_SECRET from the environment (failing clearly if any is missing), construct a single module-level AuthProvider (imported from "@keycardai/mcp/server/auth/provider") with zoneUrl set to KEYCARD_URL and applicationCredential set to a new ClientSecret (imported from "@keycardai/mcp/server/auth/credentials") built from those client credentials, and export an async function exchangeForCredential(subjectToken, resource) that calls authProvider.exchangeTokens(subjectToken, resource) and returns the resulting AccessContext's access(resource).accessToken. Never cache the returned credential.
 
 Then rewrite the internals of src/tickets.ts to read from Supabase instead of data/tickets.json. Keep TicketSchema and Ticket exactly as they are. Read SUPABASE_URL from the environment. Make loadTickets and getTicket async, each gaining an AuthInfo parameter (import the type from "@modelcontextprotocol/sdk/server/auth/types.js"); getTicket keeps ticketId as its first parameter, with auth second. On every call, exchange the caller's bearer token (auth.token) for the Supabase secret key using SUPABASE_URL as the resource, build a client with createClient(SUPABASE_URL, key) passing auth options persistSession: false and autoRefreshToken: false, and query the "tickets" table: order by created_at ascending for the list, .eq("id", ticketId).maybeSingle() for the single lookup, validating rows with TicketSchema.
 
@@ -89,20 +83,21 @@ Observe the changes your agent makes, approve when necessary, then restart the s
 ```ts
 // src/keycard.ts
 
-import { TokenExchangeClient } from "@keycardai/oauth";
+import { AuthProvider } from "@keycardai/mcp/server/auth/provider";
+import { ClientSecret } from "@keycardai/mcp/server/auth/credentials";
 
-const exchangeClient = new TokenExchangeClient(requireEnv("KEYCARD_URL"), {
-  clientId: requireEnv("KEYCARD_CLIENT_ID"),
-  clientSecret: requireEnv("KEYCARD_CLIENT_SECRET"),
+export const authProvider = new AuthProvider({
+  zoneUrl: requireEnv("KEYCARD_URL"),
+  applicationCredential: new ClientSecret(requireEnv("KEYCARD_CLIENT_ID"), requireEnv("KEYCARD_CLIENT_SECRET")),
 });
 
 export async function exchangeForCredential(subjectToken: string, resource: string): Promise<string> {
-  const response = await exchangeClient.exchangeToken({ subjectToken, resource });
-  return response.accessToken;
+  const accessContext = await authProvider.exchangeTokens(subjectToken, resource);
+  return accessContext.access(resource).accessToken;
 }
 ```
 
-The exchange client is constructed once with your app's identity and Keycard issuer. However, each tool call is a separate token request: `subjectToken` is the caller's bearer token, and `resource` identifies one registered resource, in this case Supabase. Keycard resolves the resource by exact string match, which is why `SUPABASE_URL` in `.env` has to match the identifier in Keycard character for character.
+The `AuthProvider` is constructed once with your app's identity and Keycard zone. Each tool call is still a separate exchange: `subjectToken` is the caller's bearer token, and `resource` identifies one registered resource, in this case Supabase. Keycard resolves the resource by exact string match, which is why `SUPABASE_URL` in `.env` has to match the identifier in Keycard character for character. `exchangeTokens` returns an `AccessContext` keyed by resource; `access(resource)` hands back that resource's token, or throws if the exchange failed.
 
 In `src/tickets.ts`, one small function is added:
 

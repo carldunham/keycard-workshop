@@ -8,7 +8,8 @@
  * ever cached; Keycard owns the secret's lifecycle, the server borrows it
  * for one call.
  */
-import { TokenExchangeClient } from "@keycardai/oauth";
+import { AuthProvider } from "@keycardai/mcp/server/auth/provider";
+import { ClientSecret } from "@keycardai/mcp/server/auth/credentials";
 
 /** Read a required env var, failing with a useful message instead of a cryptic error later. */
 function requireEnv(name: string): string {
@@ -25,9 +26,15 @@ function requireEnv(name: string): string {
 // exchange. They identify the server; the subject token identifies the caller.
 // APP_CLIENT_ID is exported so the escalation can stamp which app filed an issue.
 export const APP_CLIENT_ID = requireEnv("KEYCARD_CLIENT_ID");
-const exchangeClient = new TokenExchangeClient(requireEnv("KEYCARD_URL"), {
-  clientId: APP_CLIENT_ID,
-  clientSecret: requireEnv("KEYCARD_CLIENT_SECRET"),
+
+// AuthProvider is the SDK's token-exchange orchestrator: hand it the zone and
+// the app's credential once, and every exchange goes through it. We deliberately
+// don't reach for the lower-level TokenExchangeClient — AuthProvider is the
+// canonical surface, and it's what carries `requestScopes` (below).
+// Exported so keycard.test.ts can stub `exchangeTokens` (no live zone in tests).
+export const authProvider = new AuthProvider({
+  zoneUrl: requireEnv("KEYCARD_URL"),
+  applicationCredential: new ClientSecret(APP_CLIENT_ID, requireEnv("KEYCARD_CLIENT_SECRET")),
 });
 
 /**
@@ -41,16 +48,25 @@ const exchangeClient = new TokenExchangeClient(requireEnv("KEYCARD_URL"), {
  * OAuth resource it's a delegated access token. The call site can't tell
  * the difference, and that's the point.
  *
- * `scope` is what this call is asking permission for, named on the wire
- * (space-separated). Vault exchanges don't take one; OAuth exchanges should
- * request exactly what the calling tool needs, no more — the request is
- * recorded in the audit log and is what zone policy gets to allow or deny.
+ * `scope` is what this call is asking permission for, passed as the exchange's
+ * `requestScopes` and named on the wire (space-separated). Vault exchanges don't
+ * take one; OAuth exchanges should request exactly what the calling tool needs,
+ * no more — the request is recorded in the audit log and is what zone policy gets
+ * to allow or deny.
+ *
+ * `exchangeTokens` returns an AccessContext keyed by resource; `.access(resource)`
+ * hands back that resource's token or throws if the exchange failed — so a denied
+ * scope or bad target surfaces here as an error, never as a silently-empty token.
  */
 export async function exchangeForCredential(
   subjectToken: string,
   resource: string,
   scope?: string,
 ): Promise<string> {
-  const response = await exchangeClient.exchangeToken({ subjectToken, resource, scope });
-  return response.accessToken;
+  const accessContext = await authProvider.exchangeTokens(
+    subjectToken,
+    resource,
+    scope ? { requestScopes: scope } : undefined,
+  );
+  return accessContext.access(resource).accessToken;
 }

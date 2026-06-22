@@ -61,7 +61,7 @@ keycard-workshop/
 │   │                                   #   self-paced readers run it in their own project's SQL Editor.
 │   └── src/
 │       ├── server.ts                   # Express 5 + stateless Streamable HTTP; /mcp unauth in v1, Keycard-protected from cp-1
-│       ├── keycard.ts                  # cp-2: TokenExchangeClient (module-level) + exchangeForCredential(subjectToken, resource);
+│       ├── keycard.ts                  # cp-2: AuthProvider (module-level) + exchangeForCredential(subjectToken, resource);
 │       │                               #   cp-4 grows an optional scope param (passed through on the wire)
 │       ├── pii.ts                      # cp-3: maskTicket(subject, body, auth) — mask + title + labels in ONE structured
 │       │                               #   LLM call (ai v6 generateText + Output.object, claude-haiku-4-5), Anthropic key
@@ -157,7 +157,7 @@ export function maskTicket(subject: string, body: string, auth: AuthInfo): Promi
 
 ## 5. Credentials: per-request token exchange for everything
 
-All downstream credentials are obtained **per-request** with `TokenExchangeClient` (`@keycardai/oauth`), subject token = the caller's bearer, **explicit `resource`** on every exchange (STS audience resolution is exact-string and fragile without it):
+All downstream credentials are obtained **per-request** with `AuthProvider.exchangeTokens` (`@keycardai/mcp`), subject token = the caller's bearer, **explicit `resource`** on every exchange (STS audience resolution is exact-string and fragile without it):
 
 | Resource | Provider type | What the exchange returns | Scope |
 |---|---|---|---|
@@ -165,7 +165,7 @@ All downstream credentials are obtained **per-request** with `TokenExchangeClien
 | Anthropic API key | `keycard-vault` | the static secret | — |
 | Linear | OAuth provider (shared workshop app) | a delegated access token | `issues:create` (escalate: both `getLabelIds` + `createIssue` — the lookup exists only in service of creation) / `write` (delete — denied in Ch.7) |
 
-Why `TokenExchangeClient` and not `AuthProvider.exchangeTokens`: the latter has no `scope` parameter, and per-tool least-privilege scopes are the point of Ch.6–7.
+Why `AuthProvider.exchangeTokens` (`@keycardai/mcp`) and not the lower-level `TokenExchangeClient` (`@keycardai/oauth`): `AuthProvider` is the canonical token-exchange surface, and since [typescript-sdk #104](https://github.com/keycardai/typescript-sdk/pull/104) `exchangeTokens` carries per-resource scopes via `requestScopes` — which is what makes the per-tool least-privilege scopes that are the point of Ch.6–7 expressible on the canonical surface. (Earlier the primitive was used because `exchangeTokens` had no scope parameter; #104 closed that gap.) We pass a single resource per call, so `requestScopes` is just the scope string for that exchange.
 
 **Scope semantics (settled 2026-06-12 after a false bug alarm; layer-precise):** Tools request exactly the scope each call needs, never more; nothing is cached server-side. What the request does, by layer:
 
