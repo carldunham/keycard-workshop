@@ -5,6 +5,7 @@ description: Write a zone policy that caps what your server can request for Line
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Console from '../../../components/Console.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
 At the end of Chapter 6 your agent deleted an issue and the request succeeded, because nothing in Keycard refuses anything yet. The scope on each exchange is *recorded* and *evaluated*, but Keycard has no opinionated policy, so a request for `write` succeeds. So would a request for `admin`, or a scope that doesn't even exist. Try it sometime: with no policy in the way, the exchange happily returns a credential scoped to whatever was requested.
@@ -13,12 +14,13 @@ In this chapter, you'll write a policy in the [Cedar](https://www.cedarpolicy.co
 
 ## Where policy operates
 
-Keycard policy gates **credential issuance**, the moment your MCP server asks Keycard to exchange the caller's token for a Linear credential. It isn't between your server and Linear's API endpoint, and it doesn't parse mutations. Policy reads your tool request. This is why the token exchange is where enforcement takes place. It's also why the hard-coded scope request in each tool function (`read`, `issues:create`, `write`) matters for greater access control.
+[Keycard policy](https://docs.keycard.ai/concepts/policies/) gates **credential issuance**, the moment your MCP server asks Keycard to exchange the caller's token for a Linear credential. It isn't between your server and Linear's API endpoint, and it doesn't parse mutations. Policy reads your tool request. This is why the token exchange is where enforcement takes place. It's also why the hard-coded scope request in each tool function (`read`, `issues:create`, `write`) matters for greater access control.
 
 ## Permitted by default
 
 Before writing a policy, go look at the currently active default policies.
 
+<Console>
 <Steps>
 
 1. In [console.keycard.ai](https://console.keycard.ai), open **Policies**. The **Policy Sets** tab shows one set marked **Active Policy Set**: `default-zone-policies`. Every zone ships with these policies, and they've been granting access on every exchange in the workshop so far.
@@ -30,9 +32,10 @@ Before writing a policy, go look at the currently active default policies.
    - **`default-user-grants`**: `permit (principal is Keycard::User, action, resource);` Users who have granted consent can access resources.
 
 </Steps>
+</Console>
 
-<Aside type="caution" title="Default policies permit everything">
-The `default-app-delegation` policy is why everything has *Just Worked*. It's why your audit log's `scopes` have no meaningful impact on access control. 
+<Aside type="caution" title="Default policies allow applications to act on behalf of users">
+The `default-app-delegation` policy is why everything has *Just Worked* so far. It's why your audit log's `scopes` have no meaningful impact on access control. 
 </Aside>
 
 When `delete_issue` asks for `write`, the delegation permit fires (your app, acting for you, on behalf is true) and Keycard issues the credential. The default policies don't look at scopes. The defaults are *grants*; whatever was requested gets issued. If you want governance, you must write it.
@@ -49,6 +52,7 @@ On the other hand, `forbid` always wins: one matching forbid overrides every mat
 
 ## Write the policy
 
+<Console>
 <Steps>
 
 1. Go to **Policies** → **All policies** → **Create policy**.
@@ -75,8 +79,9 @@ On the other hand, `forbid` always wins: one matching forbid overrides every mat
 5. Click **Validate**. The console checks the Cedar against Keycard's policy schema. Saving is disabled until your policy passes validation. After validating, click Publish Policy.
 
 </Steps>
+</Console>
 
-This policy *forbids Linear exchanges unless every requested scope is in the allowlist.* It only applies to the Linear resource, leaving access to other resources unrestricted.
+This policy *forbids Linear exchanges unless every requested scope is in the allowlist.* It only applies to the Linear resource, leaving access to other resources unrestricted. Remember back in Chapter 2 when you didn't include the `write` scope in metadata? As you've seen, the agent tries to use it anyway. Now policy is what stops it.
 
 <Aside type="tip" title="Tune policies to your needs">
 Cedar is a powerful policy language. You can use the Visual editor and policy tester to experiment with Keycard's policy schema. You can create policies that restrict access based on specific applications, resources, user attributes, and more.
@@ -86,17 +91,23 @@ Cedar is a powerful policy language. You can use the Visual editor and policy te
 
 Policies run as part of a **policy set**. Only one policy set can be active per Keycard zone. Your new set needs the three default policies *along with* your `limit-linear-scopes`. Otherwise, every other request in the zone gets denied.
 
+<Console>
 <Steps>
 
 1. Go to **Policies** → **Policy Sets** → **New Policy Set**. Name it something you'll recognize, like `workshop-policy-limit-linear-access`.
 
-2. Click **Add policy...** and add the three default policies plus your new `limit-linear-scopes`.
+2. Click **Add policy...** and add **all four** policies: the three defaults (`default-app-delegation`, `default-app-direct-access`, `default-user-grants`) **plus** your new `limit-linear-scopes`.
+
+   <Aside type="caution" title="Include your new policy and the default policies">
+   Activating a policy set *replaces* the previous active set entirely, so a set with only `limit-linear-scopes` leaves Keycard in a forbid-by-default state and denies **every** exchange. If that happens, see [Every exchange in the zone is denied after Chapter 7](/reference/troubleshooting/#every-exchange-in-the-zone-is-denied-after-chapter-7).
+   </Aside>
 
 3. Click **Publish as Candidate**, and confirm the publish. Policy sets are versioned and immutable once published; the candidate is version 1 of your new policy set.
 
 4. After publishing, click **Activate** and then confirm. Your set is now active (and the previous default set is deactivated).
 
 </Steps>
+</Console>
 
 ## Run the prompt
 
@@ -122,6 +133,7 @@ Try requesting `admin` scopes to delete the issue. The policy still forbids any 
 
 ## View the denial in the audit log
 
+<Console>
 <Steps>
 
 1. Open your Keycard **Audit Log**. The newest Linear `credentials:issue` entry clearly failed.
@@ -131,6 +143,7 @@ Try requesting `admin` scopes to delete the issue. The policy still forbids any 
 3. Check the raw Request information: the `attributes` block shows `"scopes": ["write"]` along with error information and messaging. The error message cites the policy set and version that denied the request. Below `attributes`, the credential details show no `credential_type`, no expiration, and no `scopes` because the Linear API credential was never issued.
 
 </Steps>
+</Console>
 
 ## Three layers of least privilege
 

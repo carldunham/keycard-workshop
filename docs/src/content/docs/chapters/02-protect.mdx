@@ -5,6 +5,7 @@ description: Put Keycard bearer-token authentication in front of /mcp so anonymo
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Terminal from '../../../components/Terminal.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
 Right now anyone who can reach `localhost:8000` can call every tool, because the server has no way to identify the caller. You're going to put a Keycard bearer-token check in front of `/mcp`. After this, a request without a valid token gets a `401: Unauthorized` error, and the only way to get a valid token is to authenticate with your Keycard zone.
@@ -24,15 +25,17 @@ The metadata is what makes enforcement usable: when the server rejects an anonym
 
 From inside `support-escalation/` (the same directory you've been working in since Chapter 0):
 
-```sh
+<Terminal>
+```sh frame="none"
 npm install @keycardai/mcp
 ```
+</Terminal>
 
 ## Add Keycard information to `.env`
 
 Open `.env` and add two values from Chapter 1:
 
-```sh
+```sh title=".env"
 # The zone that issues and verifies tokens (your issuer URL).
 KEYCARD_URL=https://<your-zone-id>.keycard.cloud
 
@@ -47,7 +50,7 @@ MCP_RESOURCE_URL=http://localhost:8000/mcp
 Open `src/server.ts`. We need to read those two new env vars, mount the metadata router, and add `requireBearerAuth` middleware to the `/mcp` route.
 
 <AgentPrompt>
-In src/server.ts, add Keycard bearer-token auth. Import mcpAuthMetadataRouter from "@keycardai/mcp/server/auth/router" and requireBearerAuth from "@keycardai/mcp/server/auth/middleware/bearerAuth". Read KEYCARD_URL and MCP_RESOURCE_URL from the environment, failing clearly if either is missing. Mount mcpAuthMetadataRouter with the issuer set to KEYCARD_URL and scopesSupported of mcp:tools. Add requireBearerAuth as middleware on the POST /mcp route, with issuers set to KEYCARD_URL and audiences set to MCP_RESOURCE_URL, before the existing handler. Don't change the handler itself.
+In src/server.ts, add Keycard bearer-token auth. Import mcpAuthMetadataRouter from "@keycardai/mcp/server/auth/router" and requireBearerAuth from "@keycardai/mcp/server/auth/middleware/bearerAuth". Read KEYCARD_URL and MCP_RESOURCE_URL from the environment, failing clearly if either is missing. Mount mcpAuthMetadataRouter with the issuer set to KEYCARD_URL and scopesSupported of read and issues:create. Add requireBearerAuth as middleware on the POST /mcp route, with issuers set to KEYCARD_URL and audiences set to MCP_RESOURCE_URL, before the existing handler. Don't change the handler itself.
 </AgentPrompt>
 
 This is what your coding agent should build. First, it will add the imports and a small helper to read required env vars (you'll notice `linear.ts` has the same little helper; each file keeps its own copy so it reads standalone, and so this chapter's change stays entirely inside `server.ts`):
@@ -75,13 +78,21 @@ Then it should mount the metadata router so the server advertises how to authent
 app.use(
   mcpAuthMetadataRouter({
     oauthMetadata: { issuer: KEYCARD_URL },
-    scopesSupported: ["mcp:tools"],
+    scopesSupported: ["read", "issues:create"],
     resourceName: "Support Escalation MCP",
   }),
 );
 ```
 
-It should then add bearer auth middleware in front of `/mcp`:
+The `read` and `issues:create` scopes are the ones you gave to the Linear API resource in Keycard in Chapter 1. You advertise them in metadata because when an agent logs in, Keycard passes the requested scopes through your app's dependency chain to each resource. You advertise what your tools will actually need downstream, including the Linear scopes you configured. An agent then reads this metadata and is supposed to only ask for the specified scopes.
+
+<Aside type="note" title="The missing write scope">
+Notice `write` isn't on the list, even though the Linear resource and the `delete_issue` tool support and use it. The MCP server is *capable* of deleting issues, but you don't advertise that scope because this agent shouldn't delete. But `scopesSupported` metadata is a hint, not a guardrail. Nothing here actually *prevents* an agent from calling `delete_issue`. The agent *could* decide to request a `write` scope on its own, whether `write` is in the metadata or not.
+
+This metadata tells agents what scopes to ask for, but *enforcing* scopes here would reject any token that lacks them, and you can't assume every client requests these scopes. This chapter secures the open `/mcp` endpoint, which you accomplish via issuer and audience checks. You'll come back to these scopes again in Chapter 7 when you write a policy.
+</Aside>
+
+Next, the agent should add bearer auth middleware in front of `/mcp`:
 
 ```ts
 app.post(
@@ -104,22 +115,18 @@ Inspect the `requireBearerAuth()` middleware in `support-escalation/src/server.t
 
 The key takeaway is to only trust *your* Keycard zone, and only accept tokens actually meant for *your* MCP server.
 
-<Aside type="note" title="What about scopes?">
-You'll notice `scopesSupported: ["mcp:tools"]` in the metadata, but `requireBearerAuth` doesn't list it in `requiredScopes`. *Advertising* the scope tells well-behaved agents what to ask for. *Enforcing* it would reject any token without `scope=mcp:tools`, but right now we can't guarantee every coding agent requests that scope.
-
-The security risk we're addressing in this chapter is "anyone can call the tools." This gap is closed by the issuer and audience checks. Scope enforcement comes in Chapter 7 with policy. The `requireBearerAuth` middleware doesn't need it.
-</Aside>
-
 ## MCP server rejects anonymous calls
 
 Restart the server if it isn't already running (`npm run dev`), then use `curl` to make the same kind of anonymous call your *agent* made in Chapter 0:
 
-```sh
+<Terminal>
+```sh frame="none"
 curl -i -X POST http://localhost:8000/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+</Terminal>
 
 You get a `401`, and among the response headers (alongside the usual `Date`, `Content-Type`, and friends) is the one that shows the fruits of our labor:
 

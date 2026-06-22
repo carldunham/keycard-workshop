@@ -1,0 +1,88 @@
+---
+/**
+ * A command the attendee runs in their terminal. Mirrors AgentPrompt/Console so
+ * all three instruction types share one header style. Wrap a fence rendered with
+ * `frame="none"` so expressive-code's own terminal chrome doesn't double up:
+ *   <Terminal>
+ *   ```sh frame="none"
+ *   npm run dev
+ *   ```
+ *   </Terminal>
+ */
+interface Props {
+	/** Optional label override. */
+	label?: string;
+}
+const { label = 'Command line' } = Astro.props;
+---
+
+<section class="kc-terminal not-content" aria-label={label}>
+	<div class="kc-terminal__head">
+		<span class="kc-terminal__label">
+			<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none">
+				<rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.6"/>
+				<path d="M5 6.8l2 1.5-2 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+				<path d="M8.6 10.3H11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+			</svg>
+			{label}
+		</span>
+	</div>
+	<div class="kc-terminal__body"><slot /></div>
+</section>
+
+<style>
+	.kc-terminal {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: var(--kc-radius);
+		background: var(--sl-color-bg-sidebar);
+		overflow: clip;
+	}
+	.kc-terminal__head {
+		display: flex;
+		align-items: center;
+		padding: 0.5rem 0.875rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.kc-terminal__label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	/* Green terminal glyph, distinct from the iris agent + teal console icons. */
+	.kc-terminal__label svg { color: #3fb27a; }
+	/* Flatten expressive-code's bare (frame="none") block so it sits flush inside
+	   our figure: no inner border/shadow/radius, and a transparent code background
+	   so the whole body is one uniform surface (the figure's bg). The figure's
+	   overflow:clip rounds the bottom corners. The copy-on-hover button is kept. */
+	.kc-terminal__body :global(.expressive-code) {
+		margin: 0;
+		/* Align the code's left edge with the header padding, tidy vertical rhythm. */
+		--ec-codePadInl: 0.875rem;
+		--ec-codePadBlk: 0.75rem;
+	}
+	.kc-terminal__body :global(.expressive-code .frame) {
+		box-shadow: none;
+		border-radius: 0;
+	}
+	.kc-terminal__body :global(.expressive-code pre) {
+		border: none;
+		border-radius: 0;
+		background: transparent;
+	}
+	/* The code background is transparent (uniform surface), so the copy button
+	   needs its own opaque fill or the command text shows through it. Take full
+	   control of its reveal too: hidden by default, fully opaque on hover —
+	   expressive-code's own baseline leaves it semi-transparent (text bleeds). */
+	.kc-terminal__body :global(.expressive-code .copy button) {
+		background: var(--sl-color-bg-sidebar);
+		opacity: 0;
+	}
+	.kc-terminal:hover :global(.expressive-code .copy button),
+	.kc-terminal:focus-within :global(.expressive-code .copy button) {
+		opacity: 1;
+	}
+</style>

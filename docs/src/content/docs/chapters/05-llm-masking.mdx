@@ -5,11 +5,21 @@ description: Run each escalation through an LLM that writes the handoff title, s
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Console from '../../../components/Console.astro';
+import Terminal from '../../../components/Terminal.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
+
+<Aside type="caution" title="We are using fake PII. Don't send real PII to LLMs!">
+In our workshop, all our Personally Identifiable Data (PII) is fake. Our example MCP server processes PII with Anthropic. In a production scenario, you would *not* send real PII out to an LLM. 
+
+Many real companies *do* give agents access to PII (e.g., CRM agents, tax assistants, email agents). However, real enterprises guarantee **data protection compliance** for their customers, such as data processing on-prem, or not being used for training models.
+
+This example MCP server upholds none of those promises, so use it for education, but *never* with real data in production.
+</Aside>
 
 Back in Chapter 0, your agent may have hesitated before escalating that ticket. It saw the card number and the SSN, warned you, and maybe offered to redact them. But it couldn't, because the `escalate_ticket` tool takes only a ticket ID. The MCP server then builds the issue content from the data. 
 
-<Aside type="caution" title="Agents ≠ security">
+<Aside type="tip" title="Agents ≠ security">
 An agent's good judgment isn't a security control.
 </Aside>
 
@@ -37,9 +47,11 @@ The title is the cleanest example of both. The `[case]` prefix is deterministic 
 
 Run this command from your working server directory:
 
-```sh
+<Terminal>
+```sh frame="none"
 npm install ai@6.0.206 @ai-sdk/anthropic@3.0.84
 ```
+</Terminal>
 
 `ai` is the AI SDK core (the `generateText` + structured output call) and `@ai-sdk/anthropic` is its Anthropic provider.
 
@@ -47,9 +59,7 @@ npm install ai@6.0.206 @ai-sdk/anthropic@3.0.84
 
 The Anthropic API key is already in the Keycard vault from Chapter 1, the resource identifier is the API URL, and the MCP server's exchange mechanism was implemented in Chapter 4. The codebase just needs the name of the resource to request:
 
-```sh
-// .env
-
+```sh title=".env"
 # The LLM provider. Also the vault resource identifier
 # you registered in Chapter 1; must match exactly. 
 ANTHROPIC_API_URL=https://api.anthropic.com
@@ -66,7 +76,7 @@ Export an async function maskTicket(subject, body, auth), where auth is AuthInfo
 
 In src/linear.ts, add an exported getLabelIds(names) that uses the existing linearRequest helper to run an issueLabels query filtered by name (Linear's IssueLabelFilter supports a name "in" comparator against a non-null list of strings) selecting only the node ids, and returns them. Give createIssue a fourth required parameter labelIds (a string array) and include it in the issueCreate input. Don't change how either function obtains the API key.
 
-In src/tools/escalate-ticket.ts: after loading the ticket, call maskTicket(ticket.subject, ticket.body, auth). Build the issue title as the string "[case] " followed by the returned title (the prefix is deterministic code, like the priority table; the title text is the model's judgment, like the labels). Build the issue description from the masked text, then the existing "---" divider, then the plan tier and severity line, then the support ticket UUID; remove the customer name/email/phone line entirely. Resolve the returned label names to IDs with getLabelIds and pass them to createIssue. Keep the severity-to-priority lookup table exactly as it is. Update the tool's description to say the escalation is sanitized server-side: an engineering-facing title, a body with PII replaced by placeholders, and labels, all generated automatically. Add maskedText and detectedEntities to the tool's outputSchema and to the returned result.
+In src/tools/escalate-ticket.ts: after loading the ticket, call maskTicket(ticket.subject, ticket.body, auth). Build the issue title as the string "[case] " followed by the returned title (the prefix is deterministic code, like the priority table; the title text is the model's judgment, like the labels). Build the issue description from the masked text, then the existing "---" divider, then the plan tier and severity line, then the support ticket UUID; remove the customer name/email/phone line entirely. Resolve the returned label names to IDs with getLabelIds and pass them to createIssue. Keep the severity-to-priority lookup table exactly as it is. Update the tool's description to say the escalation is sanitized server-side: an engineering-facing title, a body with PII replaced by placeholders, and labels, all generated automatically. Add maskedText and detectedEntities to the tool's outputSchema and to the returned result; in the outputSchema declare detectedEntities as an array of objects whose type and placeholder are plain z.string() fields, not by reusing MaskResultSchema.shape.detectedEntities (the schema's regex and enum constraints describe how the model must generate, not how the tool reports its output).
 
 Don't change src/keycard.ts, src/tickets.ts, src/tools/get-tickets.ts, or src/tools/delete-issue.ts.
 </AgentPrompt>
@@ -150,6 +160,7 @@ The server does not rely on your agent's judgment. The server-side rewrite runs 
 
 Chapter 4 showed one `credentials:issue` event for every ticket read. See what a single escalation looks like now.
 
+<Console>
 <Steps>
 
 1. Escalate a ticket (the one you just did counts).
@@ -159,6 +170,7 @@ Chapter 4 showed one `credentials:issue` event for every ticket read. See what a
 3. The one tool call produced **two** `credentials:issue` events: one for **Supabase Database** (reading the ticket) and one for **Anthropic API** (processing the ticket). Open the Anthropic event. **Actor Details** shows the same two-identity chain you saw in Chapter 4: your application plus you. **Request information** defines `https://api.anthropic.com` as the credential provider with the `token-exchange` grant type.
 
 </Steps>
+</Console>
 
 Every credential is now brokered, attributed, and logged per call. When someone asks "which humans' requests hit the Anthropic API last Tuesday," the audit log provides the answer. 
 

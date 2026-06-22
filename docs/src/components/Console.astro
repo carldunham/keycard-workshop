@@ -1,0 +1,60 @@
+---
+/**
+ * Instructions the attendee performs in the Keycard console (console.keycard.ai),
+ * not in code or the terminal. Wraps a <Steps> sequence so the surface is obvious.
+ * Usage:
+ *   <Console>
+ *   <Steps>
+ *   1. Open your Audit Log…
+ *   </Steps>
+ *   </Console>
+ */
+interface Props {
+	/** Optional label override. */
+	label?: string;
+}
+const { label = 'Keycard console' } = Astro.props;
+---
+
+<section class="kc-console" aria-label={label}>
+	<div class="kc-console__head">
+		<span class="kc-console__label">
+			<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none">
+				<rect x="2.5" y="2.5" width="4" height="11" rx="1" stroke="currentColor" stroke-width="1.6"/>
+				<rect x="8.5" y="2.5" width="5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.6"/>
+				<rect x="8.5" y="9" width="5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.6"/>
+			</svg>
+			{label}
+		</span>
+	</div>
+	<div class="kc-console__body"><slot /></div>
+</section>
+
+<style>
+	.kc-console {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: var(--kc-radius);
+		background: var(--sl-color-bg-sidebar);
+		overflow: clip;
+	}
+	.kc-console__head {
+		display: flex;
+		align-items: center;
+		padding: 0.5rem 0.875rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.kc-console__label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	/* Teal icon distinguishes console work from the iris agent-prompt icon. */
+	.kc-console__label svg { color: #3ab7c9; }
+	/* Keep the inner <Steps> tidy; it brings its own list styling. */
+	.kc-console__body { padding: 0.5rem 1rem; }
+	.kc-console__body :global(.sl-steps) { margin: 0.5rem 0; }
+</style>

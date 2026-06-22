@@ -3,6 +3,8 @@ title: Troubleshooting
 description: The errors most likely to bite during the workshop, and how to clear them.
 ---
 
+import Terminal from '../../../components/Terminal.astro';
+
 :::caution[Draft]
 Growing as we build and dry-run each chapter. Everything below has been hit (or deliberately provoked) for real.
 :::
@@ -46,9 +48,11 @@ your source.
 always fresh. Running `node dist/server.js` (or `npm start`) serves an old
 build that doesn't reflect your edits. Stop any such process and restart with:
 
-```sh
+<Terminal>
+```sh frame="none"
 npm run dev
 ```
+</Terminal>
 
 If restarting does't help, a previous server may still be holding the port. Look for EADDRINUSE in the output, kill the old process, and run `npm run dev` again.
 
@@ -62,7 +66,11 @@ Your new policy set is missing the platform defaults. Activating a set replaces 
 
 ### Escalation breaks after Chapter 7
 
-The cap is over-matching. Check three things in the policy: the allowlist spells `read` and `issues:create` exactly (`containsAll` compares exact strings); the `containsAll` direction is `[allowlist].containsAll(context.scopes)` (flipping the operands inverts the meaning); and the `resource.identifier` pin is present and exactly `https://api.linear.app`. Without the pin, the forbid also matches your agent's sign-in exchange, which carries the `mcp:tools` scope that isn't in the allowlist, and everything denies.
+The cap is over-matching. Check three things in the policy: the allowlist spells `read` and `issues:create` exactly (`containsAll` compares exact strings); the `containsAll` direction is `[allowlist].containsAll(context.scopes)` (flipping the operands inverts the meaning); and the `resource.identifier` pin is present and exactly `https://api.linear.app`. Without the pin, the cap reaches past Linear to your other resources' delegated exchanges and denies scopes they legitimately request.
+
+### Linear shows "Denied by policy" on the consent screen after Chapter 7
+
+The scopes your server advertises in `scopesSupported` (Chapter 2) ride the consent chain to your app's dependencies, Linear included — and your Chapter 7 cap allows only `read` and `issues:create`. If you advertise anything else (the old `mcp:tools`, say), that scope reaches Linear at login and the cap denies it, so Linear can't be consented and sign-in fails. Advertise exactly the Linear scopes your tools use: `scopesSupported: ["read", "issues:create"]`.
 
 ### `escalate_ticket` fails with "PII masking failed: Not Found" after Chapter 5
 

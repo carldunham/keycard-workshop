@@ -1,20 +1,28 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import rehypeExternalLinks from 'rehype-external-links';
+import remarkGfm from 'remark-gfm';
 
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://keycard-workshop.vercel.app', // TODO: set real deploy URL
+	markdown: {
+		// GFM tables/strikethrough don't render in .mdx by default here; force the plugin on.
+		remarkPlugins: [remarkGfm],
+		// External links open in a new tab; internal nav stays in-tab.
+		rehypePlugins: [
+			[rehypeExternalLinks, { target: '_blank', rel: ['noopener', 'noreferrer'] }],
+		],
+	},
 	integrations: [
 		starlight({
 			title: 'Workshop',
 			description:
 				'Build an LLM-enhanced MCP server protected by Keycard.',
-			logo: {
-				// Keycard wordmark; Starlight swaps by color scheme.
-				light: './public/logo/light.svg',
-				dark: './public/logo/dark.svg',
-				replacesTitle: false,
+			// Custom holographic tile + wordmark, matching the Keycard console header.
+			components: {
+				SiteTitle: './src/components/SiteTitle.astro',
 			},
 			favicon: '/favicon.svg',
 			customCss: ['./src/styles/theme.css'],

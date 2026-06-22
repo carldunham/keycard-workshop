@@ -5,16 +5,19 @@ description: Get the support-escalation MCP server running, drive it with your c
 
 import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Terminal from '../../../components/Terminal.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-Before we secure anything, we need something *to* secure. This chapter gets the Support Escalation MCP server running, connects your coding agent to it, and walks you through using it the way a support engineer would. Your agent will file a real Linear issue, and you'll see the the security problems you'll close with Keycard in this workshop.
+This chapter gets the Support Escalation MCP server running, connects your coding agent to it, and walks you through using it the way a support engineer would. Your agent will file a real Linear issue, and you'll see the security gaps you'll close with Keycard in this workshop.
 
 ## Clone the repo
 
-```sh
+<Terminal>
+```sh frame="none"
 git clone https://github.com/keycardai/keycard-workshop
 cd keycard-workshop
 ```
+</Terminal>
 
 Inside, you'll find numbered checkpoint folders. **You do all your work on top of the starter MCP server in `support-escalation/`**. The higher-numbered folders (`mcp-server/` and up) are the finished state of each later checkpoint: read-only references you compare against, or drop into if you fall behind.
 
@@ -28,24 +31,30 @@ You'll spend most of the workshop in `support-escalation/`, building on top of t
 
 1. Install dependencies:
 
-   ```sh
+   <Terminal>
+   ```sh frame="none"
    cd support-escalation
    npm install
    ```
+   </Terminal>
 
 2. Copy the example environment file and open it:
 
-   ```sh
+   <Terminal>
+   ```sh frame="none"
    cp .env.example .env
    ```
+   </Terminal>
 
    You'll see an empty `LINEAR_API_KEY` variable. The instructor will provide the API key. Read the comment above the key to learn about the problems with shipping access this way. You'll feel each of them firsthand in a few minutes (and you may have already felt them yourself in the wild).
 
 3. Start the server:
 
-   ```sh
+   <Terminal>
+   ```sh frame="none"
    npm run dev
    ```
+   </Terminal>
 
    It serves on `http://localhost:8000/mcp`. There is no web interface, it's just an API. Leave it running.
 
@@ -63,9 +72,11 @@ The MCP server uses HTTP. Connect your agent.
 <TabItem label="Claude Code">
 In your terminal, enter the following command:
 
-```sh
+<Terminal>
+```sh frame="none"
 claude mcp add --transport http support-escalation http://localhost:8000/mcp
 ```
+</Terminal>
 
 </TabItem>
 <TabItem label="Claude Desktop">

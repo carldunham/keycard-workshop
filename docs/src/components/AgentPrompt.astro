@@ -22,12 +22,11 @@ const { label = 'Prompt your coding agent' } = Astro.props;
 			</svg>
 			{label}
 		</span>
-		<button class="kc-prompt__copy" type="button" data-kc-copy aria-label="Copy prompt">
-			<span class="kc-prompt__copy-idle">Copy</span>
-			<span class="kc-prompt__copy-done" aria-hidden="true">Copied</span>
-		</button>
 	</figcaption>
-	<div class="kc-prompt__body"><slot /></div>
+	<div class="kc-prompt__body">
+		<button class="kc-prompt__copy" type="button" data-kc-copy title="Copy to clipboard" aria-label="Copy to clipboard"></button>
+		<slot />
+	</div>
 </figure>
 
 <style>
@@ -41,9 +40,7 @@ const { label = 'Prompt your coding agent' } = Astro.props;
 	.kc-prompt__head {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		padding: 0.5rem 0.75rem 0.5rem 0.875rem;
+		padding: 0.5rem 0.875rem;
 		border-bottom: 1px solid var(--sl-color-gray-5);
 	}
 	.kc-prompt__label {
@@ -51,26 +48,57 @@ const { label = 'Prompt your coding agent' } = Astro.props;
 		align-items: center;
 		gap: 0.5rem;
 		font-size: 0.75rem;
-		font-weight: 500;
-		color: var(--sl-color-gray-2);
+		font-weight: 600;
+		color: var(--sl-color-white);
 	}
 	.kc-prompt__label svg { color: var(--sl-color-accent); }
+	/* Copy button: icon in the upper-right of the body, reveal on hover — matches
+	   the masked copy glyph, 2rem size, faint border and hover-fill that
+	   expressive-code gives code and command-line blocks. */
 	.kc-prompt__copy {
-		font: inherit;
-		font-size: 0.75rem;
-		color: var(--sl-color-gray-2);
-		background: transparent;
-		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 4px;
-		padding: 0.2rem 0.55rem;
+		--kc-copy-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'1.75'%3E%3Cpath%20d%3D'M3%2019a2%202%200%200%201-1-2V2a2%202%200%200%201%201-1h13a2%202%200%200%201%202%201'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'16'%20height%3D'18'%20rx%3D'1.5'%20ry%3D'1.5'%2F%3E%3C%2Fsvg%3E");
+		--kc-check-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2.5'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%2012.5l5%205%2011-12'%2F%3E%3C%2Fsvg%3E");
+		position: absolute;
+		top: 0.5rem;
+		right: 0.5rem;
+		width: 2rem;
+		height: 2rem;
+		padding: 0;
+		background: var(--sl-color-bg-sidebar);
+		border: none;
+		border-radius: 0.2rem;
 		cursor: pointer;
-		transition: color 0.15s ease, border-color 0.15s ease;
+		opacity: 0;
+		transition: opacity 0.2s ease, background 0.2s ease;
 	}
-	.kc-prompt__copy:hover { color: var(--sl-color-white); border-color: var(--sl-color-gray-4); }
-	.kc-prompt__copy-done { display: none; color: var(--sl-color-accent); }
-	.kc-prompt__copy[data-copied] .kc-prompt__copy-idle { display: none; }
-	.kc-prompt__copy[data-copied] .kc-prompt__copy-done { display: inline; }
+	.kc-prompt:hover .kc-prompt__copy,
+	.kc-prompt:focus-within .kc-prompt__copy { opacity: 1; }
+	.kc-prompt__copy:hover { background: color-mix(in oklch, var(--sl-color-white) 12%, var(--sl-color-bg-sidebar)); }
+	/* Faint border ring. */
+	.kc-prompt__copy::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		border: 1px solid color-mix(in oklch, var(--sl-color-white) 40%, transparent);
+	}
+	/* Masked icon, swaps to a check briefly after copying. */
+	.kc-prompt__copy::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		margin: 0.475rem;
+		background-color: var(--sl-color-gray-1);
+		-webkit-mask: var(--kc-copy-icon) center / contain no-repeat;
+		mask: var(--kc-copy-icon) center / contain no-repeat;
+	}
+	.kc-prompt__copy[data-copied]::after {
+		background-color: var(--sl-color-accent);
+		-webkit-mask-image: var(--kc-check-icon);
+		mask-image: var(--kc-check-icon);
+	}
 	.kc-prompt__body {
+		position: relative;
 		padding: 0.875rem 1rem;
 		font-size: 0.9375rem;
 		line-height: 1.6;

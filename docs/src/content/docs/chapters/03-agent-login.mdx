@@ -5,6 +5,8 @@ description: Authenticate your coding agent through Keycard so every call carrie
 
 import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Console from '../../../components/Console.astro';
+import Terminal from '../../../components/Terminal.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
 At the end of Chapter 2 you locked yourself out on purpose. Your agent still has the server in its config, but every call now comes back `401: Unauthorized` because the MCP server demands an access token and your agent doesn't have one. This chapter grants you access the right way: your agent signs in through Keycard, and from now on every call has a real identity that Keycard can see.
@@ -90,9 +92,11 @@ Codex connects to your endpoint over HTTP using the entry you added in Chapter 0
 
 1. Trigger the login:
 
-   ```sh
+   <Terminal>
+   ```sh frame="none"
    codex mcp login support-escalation
    ```
+   </Terminal>
 
 2. Your browser opens and depending on if you already signed in last chapter, prompts you for GitHub authentication/consent, Keycard consent, and Linear consent. Log in and approve any access requests. When the flow completes, Codex announces you're logged in to the `support-escalation` server.
 
@@ -100,8 +104,8 @@ Codex connects to your endpoint over HTTP using the entry you added in Chapter 0
 
 </Steps>
 
-<Aside type="note" title="Codex asks for the mcp:tools scope">
-Remember the `scopes_supported: ["mcp:tools"]` you mounted in Chapter 2? Codex reads it from your metadata and requests that scope during login. A well-behaved agentic client asks for what the server says it offers. You'll see `mcp:tools` show up on the token in the Keycard audit log in a moment.
+<Aside type="note" title="Codex asks for the scopes you advertised">
+Remember the `scopes_supported: ["read", "issues:create"]` you mounted in Chapter 2? Codex reads it from your metadata and requests those scopes during login. A well-behaved agentic client asks for what the server says it offers. You'll see `read` and `issues:create` show up on the token in the Keycard audit log in a moment.
 </Aside>
 
 </TabItem>
@@ -140,15 +144,17 @@ However, for security, grants can be short-lived. Whenever the grant expires, yo
 
 ## See authentication in the audit log
 
+<Console>
 <Steps>
 
 1. Go to [console.keycard.ai](https://console.keycard.ai) and click **Audit Log** in the sidebar.
 
 2. Find the most recent **`credentials:issue`** event. Its **Entity** is your **Workshop MCP Server** resource, and its **Actor** is the client your agent registered for itself (you'll see a name like `MCP CLI Proxy` for the `mcp-remote` bridge used by Claude Desktop, or your agent's own registered client, e.g., `Claude Code` or`Codex`).
 
-3. Click into the event. Under **Actor Details** you'll see the type is an **identity chain with two identities**: the agent's client *and you*, your GitHub email, listed as the **User**. The raw **Request Information** shows `grant_type: authorization_code` and `scopes: ["mcp:tools"]`.
+3. Click into the event. Under **Actor Details** you'll see the type is an **identity chain with two identities**: the agent's client *and you*, your GitHub email, listed as the **User**. The raw **Request Information** shows `grant_type: authorization_code` and `scopes: ["read", "issues:create"]`.
 
 </Steps>
+</Console>
 
 Before this, there was no way to distinguish one caller from another. Your MCP server no longer sees an anonymous caller, and it no longer sees a faceless shared key. It recognizes *your agent acting on your behalf*, and explicitly logs that. Compare that to Chapter 0 where tool calls weren't logged at all, and even if they were, they would have been indistinguishable from each other.
 

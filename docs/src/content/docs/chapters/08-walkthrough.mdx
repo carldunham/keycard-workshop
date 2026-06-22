@@ -1,12 +1,125 @@
 ---
 title: "Chapter 8: The finished server"
-description: Trace the whole delegation chain end to end and read the audit log you built.
+description: Trace one escalation through the whole delegation chain, watch policy deny an overreach at issuance, read the audit log you built, and see how close to empty .env got.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Steps, Aside } from '@astrojs/starlight/components';
+import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
 
-<Aside type="caution" title="Being written">Full steps land as we build this checkpoint.</Aside>
+A victory lap. There's no code to write here, you finished the `support-escalation` server in Chapter 6 and the policy in Chapter 7. This chapter is the one place you see all of it at once: a single escalation traced end to end, the denial that proves the policy works, the audit log that records both, and the `.env` you started with next to the one you ended with.
 
-A victory lap, and a chance to see the whole picture at once. We'll trace a single escalation all the way through: you sign in, your agent calls the server with your token, the server exchanges it for scoped credentials to Supabase, Anthropic, and Linear, the PII gets masked, and the issue lands attributed to you.
+## One escalation, every hop
 
-Then we read the audit log together. Every hop is there, every credential is scoped, and `.env` is nearly empty. Compare that to the Chapter 0 version you started with.
+When your agent calls `escalate_ticket`, your server never reaches for a key it's holding. It holds none. For each thing it touches, it hands Keycard the caller's token and gets back a credential scoped to exactly that action, issued for exactly that person.
+
+<Steps>
+
+1. You sign in. Your coding agent now holds a token that proves you are the one driving it.
+
+2. Your agent calls `escalate_ticket` with a ticket ID and your token. No credentials of its own, just proof of who it acts for.
+
+3. The server exchanges your token for a **Supabase** credential from the vault (no scope, a vault returns its stored secret) and reads the ticket.
+
+4. It exchanges your token for the **Anthropic** key from the vault and runs the ticket through the LLM: an engineering-facing title, PII replaced with placeholders, labels chosen.
+
+5. It exchanges your token for a **Linear** credential scoped `read` and resolves the label names to IDs.
+
+6. It exchanges your token for a **Linear** credential scoped `issues:create` and files the issue, authored by your real Linear account, with a footer naming the app that acted for you.
+
+</Steps>
+
+Four token exchanges for one escalation. Every one of them carried your identity as the subject, asked for the narrowest access its task needed, and landed in the audit log. Not a single static downstream key was involved.
+
+## The denial, traced
+
+Now `delete_issue`. It asks Keycard to exchange your token for a Linear credential scoped `write`.
+
+That request never becomes a credential. Your `limit-linear-scopes` policy forbids any Linear exchange whose scopes aren't in the `read` / `issues:create` allowlist, and `forbid` overrides every permit. Keycard refuses at issuance, the tool fails closed, and the issue stays in Linear.
+
+Same resource, two outcomes decided by policy at the moment of issuance: `issues:create` passes, `write` is refused. The credential that could have deleted the issue was never created, so there is nothing to intercept, leak, or steal. **This is the whole point: the decision happens before the action, not after.**
+
+<Aside type="note" title="Re-run it if you want">
+Everything above is exactly what you did in Chapters 6 and 7. If you'd like to watch the full chain once more, restart the server (`npm run dev`), re-run the escalation prompt, then the delete prompt, and follow along in the audit log below.
+</Aside>
+
+## Read the whole audit log
+
+Open your **Audit Log** in [console.keycard.ai](https://console.keycard.ai). One escalation plus one denied delete is five `credentials:issue` events. Every one carries the same two-identity chain: your application, acting for you.
+
+{/* Authored as HTML: GFM markdown tables don't render in .mdx in this Starlight setup. */}
+<table>
+  <thead>
+    <tr><th>Tool</th><th>Resource</th><th>Scope</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>escalate_ticket</code></td><td>Supabase Database</td><td>—</td><td>Issued</td></tr>
+    <tr><td><code>escalate_ticket</code></td><td>Anthropic API</td><td>—</td><td>Issued</td></tr>
+    <tr><td><code>escalate_ticket</code></td><td>Linear API</td><td><code>read</code></td><td>Issued</td></tr>
+    <tr><td><code>escalate_ticket</code></td><td>Linear API</td><td><code>issues:create</code></td><td>Issued</td></tr>
+    <tr><td><code>delete_issue</code></td><td>Linear API</td><td><code>write</code></td><td><strong>Failure</strong></td></tr>
+  </tbody>
+</table>
+
+Open the failure row. It shows the same two-identity actor chain as every success, the requested `scopes: ["write"]`, and an error naming the policy set and version that denied it. Below that, no `credential_type`, no expiration, no scopes: the credential was never issued. Denials get full attribution, because *who* was refused matters as much as who was approved.
+
+This is what you couldn't answer in Chapter 0. "Which human's request hit Linear, with what access, and what did we refuse them?" The log answers it per call.
+
+## Before and after
+
+Open the `.env` you started with in Chapter 0, then the one you finished with.
+
+**Chapter 0** had one secret that did everything:
+
+```sh title=".env"
+# .env (Chapter 0)
+LINEAR_API_KEY=        # full workspace access, shared on every laptop
+LINEAR_TEAM_ID=...
+```
+
+That single string could read, edit, and delete anything in the Linear workspace, as one shared human, on every laptop in the room. And nothing stood in front of `/mcp` at all.
+
+**Now**, the only secret left is the application's own client secret:
+
+```sh title=".env"
+# .env (finished)
+KEYCARD_URL=             # your zone (issuer)
+MCP_RESOURCE_URL=...     # this server's audience
+KEYCARD_CLIENT_ID=       # which app is asking
+KEYCARD_CLIENT_SECRET=   # the one secret still on disk
+SUPABASE_URL=            # identifier, not a key — key is in the vault
+ANTHROPIC_API_URL=...    # identifier, not a key — key is in the vault
+LINEAR_API_URL=...       # identifier, not a key — access is delegated per call
+LINEAR_TEAM_ID=...       # config, not a credential
+```
+
+Every downstream key is gone: vaulted (Supabase, Anthropic) or delegated per request (Linear). What's left is identifiers, config, and one client secret that proves which app is asking. **No key in this file can read a ticket, call an LLM, or touch Linear.** There is no key here worth stealing.
+
+## Where to go next
+
+You have one secret left, and a workshop's worth of vaulted keys. Both can go.
+
+### Retire the last secret with workload identity
+
+`KEYCARD_CLIENT_SECRET` is the last long-lived secret on disk. In Chapter 1 you saw **Workload Identity** offered right above Client ID & Secret, and were told it comes back at the end. This is the end.
+
+In production, your deployment platform attests to what your server is, Keycard verifies that cryptographically, and the application proves its identity with **no secret at all**. You used Client ID & Secret only because there's no deployment platform to attest to a server running on your laptop.
+
+And the vaulted keys? In this workshop the vault held static keys because workload identity needs every issuer registered, which doesn't scale to thirty attendees with thirty zones (Chapter 4). In production you have only *your* issuer, so providers federate directly. Keycard's [Anthropic access guide](https://docs.keycard.ai/guides/access-provider-apis/anthropic/) does exactly this, with "no static API keys anywhere in the chain."
+
+That completes the arc this workshop walked: **many shared god keys → one credential per user action → zero secrets.**
+
+### Beyond this server
+
+The primitives you used here aren't specific to MCP servers:
+
+- **The [`keycard` CLI](https://docs.keycard.ai/cli/)** (`keycard auth`, `keycard run`, `keycard credential`) brokers the same per-request, attributed credentials for any local process, not just a server you wrote.
+- **Agent-to-agent (A2A) delegation** extends the chain across multiple agents: each acts for the one before it, and every hop still traces back to the human who started it.
+- The identity, exchange, vault, and policy pieces you wired together are the same ones you'd use to build your own agents and protect your own resources.
+
+<Checkpoint>
+- You traced one escalation through four scoped token exchanges, end to end, with no static downstream key involved.
+- You watched `delete_issue` denied at credential issuance and found the failure row in the audit log, attributed and naming your policy.
+- Your `.env` holds only the application's own client credentials; every downstream key is vaulted or delegated.
+- You can explain how a production deployment reaches zero secrets with workload identity.
+</Checkpoint>

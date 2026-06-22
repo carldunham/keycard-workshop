@@ -5,6 +5,8 @@ description: Swap the local JSON file for Supabase, with the database credential
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Console from '../../../components/Console.astro';
+import Terminal from '../../../components/Terminal.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
 So far the tickets have come from a JSON file in a `/data` directory next to the server. That was fine for getting started, but it dodges a question every real deployment has to answer: when your tools read from an actual database, where does the database credential live?
@@ -32,7 +34,7 @@ A token exchange takes two inputs:
 - **who is requesting access**: your MCP server client, authenticated with its client credentials, and 
 - **on whose behalf**: the caller's Keycard-minted bearer token, issued when you signed in last chapter. 
 
-Keycard checks both, logs the event, and only then releases the credential. Do that once at startup and the audit log shows one authentication event at boot, as you saw last chapter. Now do a token exchange *per request*, and every tool call becomes a `credentials:issue` event attributed to the human user. This is the same key that often lives in an `.env` file, but now when something goes wrong, you can see which entity did what, and when.
+Keycard checks both, logs the event, and only then [releases the credential](https://docs.keycard.ai/concepts/credentials/). Do that once at startup and the audit log shows one authentication event at boot, as you saw last chapter. Now do a token exchange *per request*, and every tool call becomes a `credentials:issue` event attributed to the human user. This is the same key that often lives in an `.env` file, but now when something goes wrong, you can see which entity did what, and when.
 
 <Aside type="caution" title="Never cache the exchange result">
 Keycard manages the vault secret's lifecycle. Your code borrows the value for one call and discards it. Storing it in your code negates the benefit of using a vault with token exchange in the first place.
@@ -42,9 +44,11 @@ Keycard manages the vault secret's lifecycle. Your code borrows the value for on
 
 From inside your working server directory (the same one you've been evolving since Chapter 0):
 
-```sh
+<Terminal>
+```sh frame="none"
 npm install @keycardai/oauth @supabase/supabase-js
 ```
+</Terminal>
 
 `@keycardai/oauth` contains the `TokenExchangeClient` and `@supabase/supabase-js` is the Supabase client. 
 
@@ -58,7 +62,7 @@ Your MCP client application's credentials are already in `.env` from Chapter 1. 
 
 The Supabase project URL is not a secret, so you can safely add it to `.env`:
 
-```sh
+```sh title=".env"
 # The support database containing the tickets. Also the
 # vault resource identifier you registered in Chapter 1; must match exactly.
 SUPABASE_URL=https://tsfavofmgkbyuujubppe.supabase.co
@@ -69,7 +73,7 @@ You are *not* adding the database credential. `SUPABASE_URL` is just an address;
 ## Implement token exchange for Supabase
 
 <AgentPrompt>
-Add per-request Keycard token exchange for the datastore. Create src/keycard.ts: read KEYCARD_URL, KEYCARD_CLIENT_ID, and KEYCARD_CLIENT_SECRET from the environment (failing clearly if any is missing), construct a single module-level TokenExchangeClient from "@keycardai/oauth" with that issuer and those client credentials, and export an async function exchangeForCredential(subjectToken, resource) that calls exchangeToken with that subjectToken and resource and returns the response's accessToken. Never cache the returned credential.
+Add per-request Keycard token exchange for the datastore. Create src/keycard.ts: read KEYCARD_URL, KEYCARD_CLIENT_ID, and KEYCARD_CLIENT_SECRET from the environment (failing clearly if any is missing), construct a single module-level TokenExchangeClient from "@keycardai/oauth", passing the issuer (KEYCARD_URL) as the first positional argument and the client credentials in the options object, and export an async function exchangeForCredential(subjectToken, resource) that calls exchangeToken with that subjectToken and resource and returns the response's accessToken. Never cache the returned credential.
 
 Then rewrite the internals of src/tickets.ts to read from Supabase instead of data/tickets.json. Keep TicketSchema and Ticket exactly as they are. Read SUPABASE_URL from the environment. Make loadTickets and getTicket async, each gaining an AuthInfo parameter (import the type from "@modelcontextprotocol/sdk/server/auth/types.js"); getTicket keeps ticketId as its first parameter, with auth second. On every call, exchange the caller's bearer token (auth.token) for the Supabase secret key using SUPABASE_URL as the resource, build a client with createClient(SUPABASE_URL, key) passing auth options persistSession: false and autoRefreshToken: false, and query the "tickets" table: order by created_at ascending for the list, .eq("id", ticketId).maybeSingle() for the single lookup, validating rows with TicketSchema.
 
@@ -174,6 +178,7 @@ Review what your agent tells you about where the tickets are now being read from
   Show me support ticket ID 3f9a2b1c-7d4e-4a8b-9c6f-1e2d3a4b5c6d.
 </AgentPrompt>
 
+<Console>
 <Steps>
 
 1. Go to [console.keycard.ai](https://console.keycard.ai) and click **Audit Log**.
@@ -181,6 +186,7 @@ Review what your agent tells you about where the tickets are now being read from
 2. You'll see a **`credentials:issue`** event on your **Supabase Database** resource *for each tool call you just made*. Open one. The **Actor Details** show a two-identity chain again, but this time it's your **MCP application and you**. In Chapter 3 the authentication chain was your local coding agent acting on your behalf (you can still review it in the audit log for a refresher). This time, it's the Keycard Workshop MCP Client exchanging *your* token for the database key. The raw **Request Information** shows `grant_type: urn:ietf:params:oauth:grant-type:token-exchange`, with the Supabase project URL as the credential provider.
 
 </Steps>
+</Console>
 
 Back in Chapter 0, everyone simultaneously reading tickets through this MCP server produced nothing: no log, no identity, and no way to ask "who read the ticket with the SSN in it?" Now the audit log tells the full story: the resource, the application, the agent, and the user.
 

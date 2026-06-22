@@ -5,6 +5,7 @@ description: Replace the shared API key with per-request, per-scope Linear token
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import AgentPrompt from '../../../components/AgentPrompt.astro';
+import Console from '../../../components/Console.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
 The `LINEAR_API_KEY` is still in `.env`. The workshop so far has repeatedly mentioned why this is problematic. It has misleading attribution (Linear marks everyone's work as one human), it's over-permissioned (full workspace access for a tool that creates one issue), and it's shared (the same string on every laptop in the room). Chapters 4 (Supabase) and 5 (Anthropic) kept their credentials out of `.env` by storing them in the Keycard vault. Finally, this chapter deletes the Linear API key.
@@ -18,7 +19,7 @@ Creating an issue asks for `issues:create`. Trashing one asks for `write`. The r
 The API key collapsed two different questions into one static credential:
 
 1. **Keycard delegation: on whose behalf?** Every exchange holds the caller's token as the subject. The audit log attributes each credential to your application, acting on *your* behalf. This has been implemented since Chapter 4.
-2. **Linear attribution: who does Linear say did it?** Your Linear OAuth token acts as the real Linear user who authorized it — you. So Linear attributes the issue to your actual account natively: no synthetic name, no shared key, just you as the author.
+2. **Linear attribution: who does Linear say did something?** Your Linear OAuth token acts as the real Linear user who authorized it: you. So Linear attributes the issue to your actual account natively. You've fully replaced the synthetic name and shared key with the correct identity.
 
 Because the issue is now authored by you and not a bot, the fact that an *agent* filed it on your behalf would be invisible on the issue itself. So the server appends a one-line footer to the issue body naming the Keycard application's client ID, the entity that is acting on the human's behalf. The human is the author, the agentic client is named in the footer, and Keycard's audit log proves the delegation chain.
 
@@ -33,12 +34,11 @@ Linear's personal API keys are sent as a bare `Authorization` header. OAuth acce
 
 ## Replace API key with URL in `.env`
 
-First, **delete** the `LINEAR_API_KEY` from `.env`.
+In **both `.env` and `.env.example`**, **delete** `LINEAR_API_KEY` and its entire warning comment block. Keep `LINEAR_TEAM_ID`, which is config, not a credential. You'll replace the static, shared, full-access credential with token exchange brokered by Keycard.
 
 Like the Supabase URL in Chapter 4, the Linear API URL is not a secret, so you can safely add it to `.env`:
 
-```sh
-// .env
+```sh title=".env"
 # The Linear API URL. Also the Linear resource identifier
 #  you registered in Chapter 1; must match exactly.
 LINEAR_API_URL=https://api.linear.app
@@ -57,9 +57,7 @@ In src/linear.ts: remove the LINEAR_API_KEY usage entirely. Add a module constan
 
 In src/tools/escalate-ticket.ts, pass the existing auth value to getLabelIds and createIssue, and append a footer to the issue description: after the support-ticket line, add a "---" divider element and a line built as a template literal `Submitted by Keycard app ${APP_CLIENT_ID} via Support Escalation MCP`, importing APP_CLIENT_ID from ../keycard.js (the app's KEYCARD_CLIENT_ID — the actor recorded on every credential exchange). If the registrar's doc comment still claims Linear gets the shared key for one more chapter, remove that sentence (it may already be gone — leave the rest of the comment as is). In src/tools/delete-issue.ts, change the handler signature to (args, extra), guard extra.authInfo exactly the way escalate-ticket.ts does, and pass it to trashIssue. No other changes to the tools.
 
-In .env and .env.example, delete LINEAR_API_KEY and its entire warning comment block. Keep LINEAR_TEAM_ID; it's config, not a credential.
-
-Don't change src/pii.ts, src/tickets.ts, src/server.ts, or src/tools/get-tickets.ts.
+Don't touch .env or .env.example (those edits are the manual step above). Don't change src/pii.ts, src/tickets.ts, src/server.ts, or src/tools/get-tickets.ts.
 </AgentPrompt>
 
 ## What the agent builds
@@ -135,6 +133,7 @@ It succeeds. Nothing prevents the agent from using the `write` scope to delete o
 
 ## Token exchanges in the audit log
 
+<Console>
 <Steps>
 
 1. In [console.keycard.ai](https://console.keycard.ai), open your **Audit Log** and find the escalation you just ran.
@@ -144,6 +143,7 @@ It succeeds. Nothing prevents the agent from using the `write` scope to delete o
 3. Open one of the Linear API events. Actor Details shows the familiar two-identity chain (your application + you), and the Request information now has something vault events don't: `scopes` that aren't an empty array (`read`, `issues:create`, or `write`).
 
 </Steps>
+</Console>
 
 In Chapter 4, the audit log told you *who touched what*. The Linear events add *what scope of access was requested*. You'll use those scopes in Chapter 7 to more granularly control what your agent is allowed to do.
 

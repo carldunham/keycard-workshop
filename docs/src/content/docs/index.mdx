@@ -9,7 +9,7 @@ hero:
       <img src="/logo/keycard-chip.svg" alt="" width="190" height="190" style="filter: drop-shadow(0 6px 22px rgba(81,81,205,0.16));" />
   actions:
     - text: Start the workshop
-      link: /chapters/00-clone/
+      link: /prerequisites
       icon: right-arrow
     - text: See the finished server
       link: /chapters/08-walkthrough/
@@ -17,55 +17,81 @@ hero:
       variant: minimal
 ---
 
+import { Steps } from '@astrojs/starlight/components';
 import AgentPrompt from '../../components/AgentPrompt.astro';
 import Checkpoint from '../../components/Checkpoint.astro';
 
-## You start with something that works. And leaks.
+## Secure a custom MCP server
 
-Most security tutorials build up from nothing, so you never quite feel the problem you're solving. This one runs the other way. You clone a small MCP server that already does its job, then you spend the workshop finding everything wrong with how it handles access, and fixing it one layer at a time.
+Most security tutorials build up from nothing, so you never quite feel the problem you're solving. In this workshop, you'll clone a small but functional custom MCP server. After prompting it, you'll see several security problems. The workshop walks you through solving these problems, which are commonly found in most custom MCP servers today.
 
-The server is a support tool. A support engineer points their coding agent at it to triage customer tickets and escalate the hard ones to engineering as Linear issues. It works on the first try. It's also wide open in three ways you'll learn to spot on sight.
+### The scenario
 
-## The scenario
+The MCP server is a support tool called `support-escalation`. A support engineer connects their agent to the MCP server and uses it to triage customer support requests, escalating tickets to engineering as Linear issues when appropriate. The MCP server works, but is insecure and dangerous.
 
-Support tickets are full of personal information: names, emails, the occasional pasted password or SSN. Support is allowed to hold that. Engineering's issue tracker is not. So an escalation has to cross a compliance boundary, carrying the technical problem and a ticket UUID, and leaving the customer's identity behind.
+User-submitted support tickets are full of personally identifiable information (PII): names, emails, and even the occasional pasted password or social security number. Support is allowed to hold that. Engineering's issue tracker should never hold customer PII. An escalation has to cross a compliance boundary, carrying the technical problem and a ticket UUID, but obfuscating the customer's identity.
 
-That boundary is where everything interesting happens.
+### What you'll secure
 
-## What you'll secure
-
-The server has three tools, and three matching leaks:
+The MCP server has three tools and each demonstrates a security challenge that you might recognize from scenarios you've personally experienced:
 
 {/* Authored as HTML: GFM markdown tables don't render in .mdx in this Starlight setup (they work in .md). */}
 <table>
   <thead>
-    <tr><th>Tool</th><th>What it does</th><th>The leak</th></tr>
+    <tr><th>Tool</th><th>What it does</th><th>Security gap</th></tr>
   </thead>
   <tbody>
-    <tr><td><code>get_support_tickets</code></td><td>Reads the support queue</td><td><code>/mcp</code> is wide open. No authentication at all.</td></tr>
-    <tr><td><code>escalate_ticket</code></td><td>Files a Linear issue from a ticket</td><td>One shared, full-access Linear key. No delegation, no least privilege.</td></tr>
-    <tr><td><code>delete_issue</code></td><td>Trashes a Linear issue</td><td>That same god key can delete anything in the workspace.</td></tr>
+    <tr><td><code>get_support_tickets</code></td><td>Reads the support queue</td><td><code>/mcp</code> can be accessed freely by any caller. No authentication at all.</td></tr>
+    <tr><td><code>escalate_ticket</code></td><td>Files a Linear issue from a ticket</td><td>One shared, full-access Linear API key. No delegation, no least privilege, no user attribution. It also creates issues verbatim from customer-provided text, PII and all.</td></tr>
+    <tr><td><code>delete_issue</code></td><td>Trashes a Linear issue</td><td>The API key (and thus the agent acting on a human's behalf) can decide to delete any issue in the workspace.</td></tr>
   </tbody>
 </table>
 
-There's a fourth problem hiding in `escalate_ticket`: it copies the ticket into Linear verbatim, PII and all, straight across the compliance boundary.
+### You'll build a delegation chain
 
-## The fix is a delegation chain
+Each security problem can be followed to the same root cause: the server has no idea *who* is calling it, and it holds long-lived credentials that are far too powerful. You'll use Keycard to implement the following flow:
 
-Every leak above traces back to the same root cause: the server has no idea *who* is calling it, and it holds long-lived credentials that are far too powerful. Keycard replaces both.
+<Steps>
 
-Here's the shape of it. A person signs in. Their coding agent calls your server with a token that proves who they are. Your server takes that token and exchanges it for *least-privilege* credentials to each thing it touches: the datastore, an LLM that masks the PII, and Linear. Every hop is recorded in an audit log that says "this agent, acting for this person." By the end, the shared key is gone, and when an agent reaches for a permission it shouldn't have, a policy blocks it in front of the whole room.
+1. A person signs in. Anything the agent does is on behalf of an identified human user (not using a shared API key).
 
-## How a chapter feels
+2. Their agent calls your MCP server with a token that proves who they are, and nothing else.
 
-You get a short read on *why* this chapter matters, steps to follow, a prompt to hand your coding agent, and a checkpoint to clear before the room moves on.
+3. For each downstream resource the MCP server touches, it exchanges that user token for a *least-privilege* credential, scoped to one action and tied to the user.
+
+4. A policy evaluates every exchange at issuance. If an agent asks for access it shouldn't have, the credential is never created, leaving nothing to leak or be misused.
+
+5. Every hop is audit-logged and declares the delegation chain: "this agent, acting for this person, received this access."
+
+</Steps>
+
+By the end, the shared API key is gone and the MCP server does not contain any credentials worth stealing. When an agent requests a permission it shouldn't have, a policy blocks it before the action, not after.
+
+## What you'll learn how to do
+
+- Put real authentication in front of an MCP server, so every call carries a verifiable identity.
+- Exchange a caller's token for scoped, short-lived credentials, instead of storing static keys.
+- Keep secrets in a vault, off disk and out of your codebase.
+- Delegate access per user, so a third party resource attributes actions to the human who authorized them.
+- Mask PII server-side so sensitive data never crosses a compliance boundary.
+- Write a policy that blocks overreach at credential issuance, so dangerous credentials are never minted in the first place.
+- Read an audit log that proves who did what, through which agent, with what access.
+
+## Anatomy of a chapter
+
+Each chapter, you'll learn *why* this chapter matters, steps to follow, a prompt to give to your coding agent, and a checkpoint to clear. One chapter identifies one problem and implements one solution so cause and effect is clear.
+
+Example prompt:
 
 <AgentPrompt>
 Connect to the MCP server at http://localhost:8000/mcp. List the open support tickets, then escalate the critical payment one to engineering.
 </AgentPrompt>
 
+Example checkpoint:
+
 <Checkpoint>
-Your agent lists five tickets and files a Linear issue. Then you open that issue and find a customer's SSN and card number sitting in it in plain text. That's the content leak, and it's the last thing you'll fix.
+- Your agent lists five tickets and files a Linear issue.
+- The published issue shows a customer's SSN and credit card number sitting in plain text.
 </Checkpoint>
 
 Ready? Make sure you've got the [prerequisites](/prerequisites/), then [clone the insecure v1](/chapters/00-clone/).

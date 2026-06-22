@@ -39,7 +39,7 @@ app.use(express.json());
 app.use(
   mcpAuthMetadataRouter({
     oauthMetadata: { issuer: KEYCARD_URL },
-    scopesSupported: ["mcp:tools"],
+    scopesSupported: ["read", "issues:create"],
     resourceName: "Support Escalation MCP",
   }),
 );
@@ -49,10 +49,10 @@ app.use(
 // resource, so a token minted for some other resource in the zone can't be
 // replayed here. Anonymous requests get a 401 with a pointer to the metadata above.
 //
-// Note we advertise `mcp:tools` (above) but don't pass `requiredScopes` here.
-// Issuer + audience already close the open-endpoint hole; enforcing a scope the
-// agent didn't request would 403 every call. Scope enforcement happens at a
-// different gate: zone policy caps what each token exchange may request.
+// We advertise the downstream Linear scopes (above) but don't pass `requiredScopes`
+// here: issuer + audience already close the open-endpoint hole, and the advertised
+// scopes ride the consent chain to the app's dependencies. Scope enforcement happens
+// at a different gate: zone policy caps what each token exchange may request.
 app.post(
   "/mcp",
   requireBearerAuth({ issuers: KEYCARD_URL, audiences: MCP_RESOURCE_URL }),
