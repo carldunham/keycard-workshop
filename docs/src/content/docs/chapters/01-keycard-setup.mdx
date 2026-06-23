@@ -78,7 +78,7 @@ Same console object, same OAuth choreography, two different roles. The first is 
 
 ### Create a GitHub OAuth app
 
-<Console>
+<Console label="GitHub">
 <Steps>
 
 1. On GitHub, go to **Settings** → **Developer settings** → **OAuth Apps** → **New OAuth App** (or [github.com/settings/applications/new](https://github.com/settings/applications/new)). Note that it's an **OAuth App**, not a **GitHub App**: GitHub splits the two by job, and sign-in (the OIDC-style "who is this user" role) is what OAuth Apps are for. GitHub Apps are for delegated API access, the role Linear's OAuth app plays later this chapter.
@@ -309,7 +309,7 @@ Linear is also in Keycard's [resource catalog](https://docs.keycard.ai/admin/cat
 Due to changes made by Linear as of December 2025, now only Linear workspace admins can create OAuth apps. After accepting your Linear invite, notify the workshop instructors and you'll be granted admin privileges. If you accepted your invite prior to the workshop, you may already be an admin. You can check by clicking the link in Step 1 below.
 </Aside>
 
-<Console>
+<Console label="Linear">
 <Steps>
 
 1. **Create your Linear OAuth app in the workshop workspace.** Go to [linear.app/keycard-workshop/settings/api/applications/new](https://linear.app/keycard-workshop/settings/api/applications/new). Set the **Application name** to `<your name> OAuth App` so you can tell yours apart from everyone else's in the shared workspace, and fill in a developer name. 
@@ -318,9 +318,15 @@ Due to changes made by Linear as of December 2025, now only Linear workspace adm
 
    Everyone's app lives in one Linear workspace, but each has a different ID and authorizes access from a different Keycard zone. Later, we'll see just how important identity delegation is in a shared space.
 
-2. Back in Keycard: **Resources** → **Add Resource** → **Explore Resources**, and pick **Linear API** from the catalog. Because the catalog already knows Linear's endpoints, most of the configuration is done for you.
+</Steps>
+</Console>
 
-3. Fill in the **Client ID** and **Client Secret** from the Linear OAuth app you just created, and set the scopes: `read`, `write`, (both pre-filled) and `issues:create`. Click Add Linear API. Verify your new Linear API resource has appeared in the resource list.
+<Console>
+<Steps>
+
+1. Back in Keycard: **Resources** → **Add Resource** → **Explore Resources**, and pick **Linear API** from the catalog. Because the catalog already knows Linear's endpoints, most of the configuration is done for you.
+
+2. Fill in the **Client ID** and **Client Secret** from the Linear OAuth app you just created, and set the scopes: `read`, `write`, (both pre-filled) and `issues:create`. Click Add Linear API. Verify your new Linear API resource has appeared in the resource list.
 
 </Steps>
 </Console>
