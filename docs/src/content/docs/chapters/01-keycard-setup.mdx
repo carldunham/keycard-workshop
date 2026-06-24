@@ -175,9 +175,11 @@ In this chapter, we're only building the MCP server application, which will be a
 </Aside>
 
 <Aside type="tip" title="Workload Identity vs. Client ID & Secret">
-The client secret is the only secret that remains on disk in this workshop. In production, use Workload Identity Federation (WIF). Workload identity is more secure because it has *no long-lived secret* and uses short-lived, cryptographically verified tokens. However, its security comes from the deployment platform, which verifies the software environment and attests to its trusted state. 
+The client secret is the only secret that stays on disk in this workshop.
 
-Since we aren't deploying our MCP server in this workshop, we must use client ID and secret for local dev. When deploying, choose workload identity instead of client credentials and configure it in your deployment environment. We'll touch on WIF again later.
+**In production, use Workload Identity Federation (WIF):** this eliminates the long-lived client secret entirely. Your deployment platform attests to your server's identity, Keycard verifies that cryptographically, and the app proves itself with short-lived, platform-signed tokens. Because that security comes from the deployment platform, WIF needs a real deployment, which is why we use client ID and secret for local dev. When you deploy, choose Workload Identity instead and configure it in your environment. We'll return to WIF at the end of the workshop.
+
+**Locally, you can use the [`keycard` CLI](https://docs.keycard.ai/cli/) to eliminate secrets on disk.** You authenticate with Keycard and the CLI brokers credentials into a process at launch. We don't use the CLI in this workshop because it currently runs only on macOS with a CLI-launchable agent, and the workshop supports more operating systems and agent runtimes. If you have a Mac and Claude Code and would like to use the CLI to completely remove all secrets from `.env`, talk to an instructor!
 </Aside>
 
 ## Register the four resources
