@@ -52,7 +52,7 @@ func maskTicket(ctx context.Context, subject, body, subjectToken string) (*MaskR
 	if err != nil {
 		return nil, err
 	}
-	apiKey, err := exchangeForCredential(ctx, subjectToken, anthropicURL)
+	apiKey, err := exchangeForCredential(ctx, subjectToken, anthropicURL, "")
 	if err != nil {
 		return nil, err
 	}

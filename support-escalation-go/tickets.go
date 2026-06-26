@@ -58,7 +58,7 @@ func querySupabase(ctx context.Context, subjectToken string, query url.Values) (
 	if err != nil {
 		return nil, err
 	}
-	secretKey, err := exchangeForCredential(ctx, subjectToken, supabaseURL)
+	secretKey, err := exchangeForCredential(ctx, subjectToken, supabaseURL, "")
 	if err != nil {
 		return nil, err
 	}

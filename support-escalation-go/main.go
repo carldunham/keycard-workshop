@@ -58,9 +58,14 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Build the token-exchange provider from the app's own Keycard credentials.
-	if err := initAuthProvider(); err != nil {
-		slog.Error("initializing Keycard auth provider", "err", err)
+	// Build the token-exchange client from the app's own Keycard credentials,
+	// and read the (non-secret) Linear configuration.
+	if err := initTokenExchange(); err != nil {
+		slog.Error("initializing Keycard token exchange", "err", err)
+		os.Exit(1)
+	}
+	if err := initLinear(); err != nil {
+		slog.Error("reading Linear configuration", "err", err)
 		os.Exit(1)
 	}
 

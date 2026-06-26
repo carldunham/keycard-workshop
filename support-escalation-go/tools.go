@@ -127,19 +127,22 @@ func registerEscalateTicket(server *mcp.Server) {
 		// The "[case]" prefix is deterministic code, like the priority table; the
 		// title text is the model's case summary — judgment, like the labels.
 		title := fmt.Sprintf("[case] %s", masked.Title)
+		// The issue is authored by the real Linear user; the footer names the app
+		// that filed it on their behalf (the actor recorded on every exchange).
 		description := fmt.Sprintf(
-			"%s\n\n---\n\n**Plan:** %s · **Severity:** %s\n\n**Support ticket:** %s",
+			"%s\n\n---\n\n**Plan:** %s · **Severity:** %s\n\n**Support ticket:** %s\n\n---\n\nSubmitted by Keycard app %s via Support Escalation MCP",
 			masked.MaskedText,
 			ticket.PlanTier, ticket.Severity,
 			ticket.ID,
+			appClientID,
 		)
 
-		labelIds, err := getLabelIds(masked.Labels)
+		labelIds, err := getLabelIds(ctx, masked.Labels, token)
 		if err != nil {
 			return nil, escalateTicketOutput{}, err
 		}
 
-		issue, err := createIssue(title, description, priorityBySeverity[ticket.Severity], labelIds)
+		issue, err := createIssue(ctx, title, description, priorityBySeverity[ticket.Severity], labelIds, token)
 		if err != nil {
 			return nil, escalateTicketOutput{}, err
 		}
@@ -173,7 +176,11 @@ func registerDeleteIssue(server *mcp.Server) {
 		Description: "Move a Linear issue to the trash. Use this to withdraw an escalation that was " +
 			"created by mistake or is no longer needed.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in deleteIssueInput) (*mcp.CallToolResult, deleteIssueOutput, error) {
-		if err := trashIssue(in.IssueID); err != nil {
+		token := subjectTokenFromContext(ctx)
+		if token == "" {
+			return nil, deleteIssueOutput{}, fmt.Errorf("missing caller identity — is /mcp bearer-protected?")
+		}
+		if err := trashIssue(ctx, in.IssueID, token); err != nil {
 			return nil, deleteIssueOutput{}, err
 		}
 		return jsonResult(deleteIssueOutput{Success: true, IssueID: in.IssueID})

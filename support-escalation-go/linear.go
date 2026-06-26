@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,12 +13,33 @@ import (
 
 // A minimal Linear client: two GraphQL mutations over plain net/http.
 //
-// Credential acquisition is deliberately isolated at the top of each function.
-// Right now it's a shared, over-permissioned personal API key pulled from the
-// environment. Later in the workshop we swap *only* that part for a per-user,
-// least-privilege token from Keycard; the GraphQL calls below don't change.
+// Credential acquisition is isolated at the top of each function: each one
+// exchanges the caller's bearer token for a per-request, least-privilege Linear
+// OAuth token, scoped to exactly what that one operation needs. The GraphQL calls
+// below don't change with the credential.
 
-const linearGraphQLURL = "https://api.linear.app/graphql"
+var (
+	linearAPIURL     string // the Linear resource identifier registered in Keycard
+	linearGraphQLURL string // linearAPIURL + "/graphql"
+	linearTeamID     string // config: which team escalations land in
+)
+
+// initLinear reads Linear configuration once at startup. None of these are
+// secrets — the Linear credential is brokered per request via token exchange.
+func initLinear() error {
+	apiURL, err := requireEnv("LINEAR_API_URL")
+	if err != nil {
+		return err
+	}
+	teamID, err := requireEnv("LINEAR_TEAM_ID")
+	if err != nil {
+		return err
+	}
+	linearAPIURL = apiURL
+	linearGraphQLURL = apiURL + "/graphql"
+	linearTeamID = teamID
+	return nil
+}
 
 // requireEnv reads a required env var, failing with a useful message instead of
 // a cryptic 401 later.
@@ -30,19 +52,19 @@ func requireEnv(name string) (string, error) {
 }
 
 // linearRequest POSTs a GraphQL operation to Linear and returns the `data` payload.
-func linearRequest(apiKey, query string, variables map[string]any) (json.RawMessage, error) {
+func linearRequest(ctx context.Context, accessToken, query string, variables map[string]any) (json.RawMessage, error) {
 	payload, err := json.Marshal(map[string]any{"query": query, "variables": variables})
 	if err != nil {
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, linearGraphQLURL, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, linearGraphQLURL, bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	// Personal API keys are sent bare (no "Bearer" prefix).
-	req.Header.Set("Authorization", apiKey)
+	// OAuth access tokens take the Bearer prefix (personal keys were sent bare).
+	req.Header.Set("Authorization", "Bearer "+accessToken)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -89,14 +111,15 @@ type CreatedIssue struct {
 
 // getLabelIds resolves Linear label names to their IDs. Linear's issueCreate
 // matches labels by ID, not name, so names resolve at the last moment before the
-// create call.
-func getLabelIds(names []string) ([]string, error) {
-	apiKey, err := requireEnv("LINEAR_API_KEY")
+// create call. The lookup is a read, so it requests the narrowest scope that
+// authorizes the labels query: "read".
+func getLabelIds(ctx context.Context, names []string, subjectToken string) ([]string, error) {
+	accessToken, err := exchangeForCredential(ctx, subjectToken, linearAPIURL, "read")
 	if err != nil {
 		return nil, err
 	}
 
-	data, err := linearRequest(apiKey,
+	data, err := linearRequest(ctx, accessToken,
 		`query LabelIds($names: [String!]!) {
       issueLabels(filter: { name: { in: $names } }) {
         nodes { id }
@@ -126,18 +149,15 @@ func getLabelIds(names []string) ([]string, error) {
 }
 
 // createIssue creates a Linear issue in the workshop team. `priority` is a Linear
-// priority int (0 none, 1 urgent … 4 low).
-func createIssue(title, description string, priority int, labelIds []string) (*CreatedIssue, error) {
-	apiKey, err := requireEnv("LINEAR_API_KEY")
-	if err != nil {
-		return nil, err
-	}
-	teamID, err := requireEnv("LINEAR_TEAM_ID")
+// priority int (0 none, 1 urgent … 4 low). The token acts as the authorizing
+// user, so Linear attributes the issue to them natively — no createAsUser.
+func createIssue(ctx context.Context, title, description string, priority int, labelIds []string, subjectToken string) (*CreatedIssue, error) {
+	accessToken, err := exchangeForCredential(ctx, subjectToken, linearAPIURL, "issues:create")
 	if err != nil {
 		return nil, err
 	}
 
-	data, err := linearRequest(apiKey,
+	data, err := linearRequest(ctx, accessToken,
 		`mutation CreateIssue($input: IssueCreateInput!) {
       issueCreate(input: $input) {
         success
@@ -145,7 +165,7 @@ func createIssue(title, description string, priority int, labelIds []string) (*C
       }
     }`,
 		map[string]any{"input": map[string]any{
-			"teamId":      teamID,
+			"teamId":      linearTeamID,
 			"title":       title,
 			"description": description,
 			"priority":    priority,
@@ -171,14 +191,15 @@ func createIssue(title, description string, priority int, labelIds []string) (*C
 	return out.IssueCreate.Issue, nil
 }
 
-// trashIssue moves a Linear issue to the trash.
-func trashIssue(issueID string) error {
-	apiKey, err := requireEnv("LINEAR_API_KEY")
+// trashIssue moves a Linear issue to the trash. Trashing edits an existing issue,
+// which is write territory, so it requests the "write" scope.
+func trashIssue(ctx context.Context, issueID, subjectToken string) error {
+	accessToken, err := exchangeForCredential(ctx, subjectToken, linearAPIURL, "write")
 	if err != nil {
 		return err
 	}
 
-	data, err := linearRequest(apiKey,
+	data, err := linearRequest(ctx, accessToken,
 		`mutation TrashIssue($id: String!) {
       issueDelete(id: $id) {
         success
