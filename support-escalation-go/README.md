@@ -16,6 +16,18 @@ This is the Go port of the workshop's [`support-escalation/`](../support-escalat
 
 - Go >= 1.24
 - The shared workshop Linear API key and team ID (provided by the instructor)
+- A Keycard zone (`KEYCARD_URL`) — `/mcp` is bearer-protected, so requests need a token from your zone
+
+## Authentication
+
+`/mcp` is protected with Keycard bearer auth via [`credentials-go`](https://github.com/keycardai/credentials-go) (`mcp` package):
+
+- `KEYCARD_URL` — the trusted token **issuer**; signing keys are resolved from this zone's JWKS.
+- `MCP_RESOURCE_URL` — the **audience** a token must carry (`aud`) to be accepted.
+
+Anonymous or invalid-token requests get `401` with a `WWW-Authenticate` challenge pointing at `/.well-known/oauth-protected-resource`, which advertises the issuer and supported scopes (`read`, `issues:create`). Scopes are advertised, not enforced — issuer + audience binding is the gate.
+
+> **Note:** `credentials-go` derives the advertised PRM `resource` from the request origin (e.g. `http://localhost:8000`), not the `/mcp` path. Make sure `MCP_RESOURCE_URL` matches the `aud` your zone actually mints for this resource, or the audience check will reject otherwise-valid tokens.
 
 ## Setup
 
@@ -23,7 +35,7 @@ Go has no built-in `--env-file`, so load `.env` into the environment before runn
 
 ```bash
 cp .env.example .env
-# paste LINEAR_API_KEY into .env
+# paste LINEAR_API_KEY and KEYCARD_URL into .env
 set -a; source .env; set +a   # export .env vars into the shell
 go run .
 ```

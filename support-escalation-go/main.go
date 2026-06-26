@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 
+	keycard "github.com/keycardai/credentials-go/mcp"
+	"github.com/keycardai/credentials-go/oauth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -45,6 +47,17 @@ func logToolCalls(next mcp.MethodHandler) mcp.MethodHandler {
 }
 
 func main() {
+	keycardURL := mustEnv("KEYCARD_URL")
+	resourceURL := mustEnv("MCP_RESOURCE_URL")
+
+	// Trust only tokens issued by our zone (KEYCARD_URL) and minted for this
+	// resource (MCP_RESOURCE_URL as the audience); keys come from the zone's JWKS.
+	verifier, err := keycard.NewZoneTokenVerifier(keycardURL, oauth.WithAudiences(resourceURL))
+	if err != nil {
+		slog.Error("building token verifier", "err", err)
+		os.Exit(1)
+	}
+
 	// Stateless Streamable HTTP: every request gets a fresh server, so there are
 	// no sessions to track (or leak) between requests.
 	handler := mcp.NewStreamableHTTPHandler(
@@ -53,7 +66,17 @@ func main() {
 	)
 
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", handler)
+	// OAuth discovery: advertises the zone as issuer and the downstream Linear
+	// scopes. scopesSupported is advertised, not enforced — agents that don't
+	// request them still authenticate (issuer + audience binding is the gate).
+	mux.Handle("/.well-known/", keycard.AuthMetadataHandler(
+		keycard.WithIssuer(keycardURL),
+		keycard.WithScopesSupported([]string{"read", "issues:create"}),
+		keycard.WithResourceName("Support Escalation MCP Server"),
+	))
+	// Protect /mcp: anonymous or invalid-token requests get 401 with a
+	// WWW-Authenticate challenge pointing at the metadata above.
+	mux.Handle("/mcp", keycard.RequireBearerAuth(verifier)(handler))
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -65,4 +88,15 @@ func main() {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
+}
+
+// mustEnv reads a required env var or exits with the same "copy .env.example"
+// guidance the tools use, so a missing value fails fast at startup.
+func mustEnv(name string) string {
+	value, err := requireEnv(name)
+	if err != nil {
+		slog.Error("missing required configuration", "err", err)
+		os.Exit(1)
+	}
+	return value
 }
