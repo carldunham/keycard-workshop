@@ -104,9 +104,9 @@ const accessToken = await exchangeForCredential(auth.token, LINEAR_API_URL, "iss
 ```
 
 <Aside type="note" title="What the scope request does">
-A Linear OAuth token carries the scopes you granted at authorization, not a per-request subset. So the scope each exchange asks for (`read`, `issues:create`, `write`) is a *recorded declaration* of intent — not something Linear narrows the token to. That declaration is logged on every exchange and, in Chapter 7, evaluated by Keycard policy, which is where it actually gets enforced.
+A *Linear* OAuth token carries the scopes you granted at authorization, not a per-request subset. So the scope each Keycard-to-Linear exchange asks for is a *recorded declaration* of intent, not something Linear narrows the token to. That declaration is logged on every exchange and in Chapter 7, evaluated by Keycard policy, which is where it actually gets enforced.
 
-The Linear token never reaches your agent. One server function receives and then discards it, so the agent relies on tool-call scoping from the MCP server for access control.
+Keycard abstracts the Linear token out of your agent's control. The agent relies on tool-call scoping from your MCP server for access control. Keycard's policy-governed token brokering prevents the agent from using bare OAuth directly with a Linear token that isn't scoped down to the task level.
 </Aside>
 
 <Aside type="caution" title="Scopes without policy aren't enough">
