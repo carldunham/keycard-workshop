@@ -1,0 +1,11 @@
+version: "2"
+
+linters:
+  settings:
+    staticcheck:
+      # ST1005: these error strings are workshop teaching messages surfaced
+      # verbatim to the agent/console (e.g. "Missing LINEAR_API_KEY — copy
+      # .env.example ..."), so they read as capitalized English sentences.
+      checks:
+        - all
+        - -ST1005

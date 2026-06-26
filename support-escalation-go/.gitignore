@@ -1,0 +1,5 @@
+.env
+.env.op
+
+# compiled binary
+/support-escalation-go
