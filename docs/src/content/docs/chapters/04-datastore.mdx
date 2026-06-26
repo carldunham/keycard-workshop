@@ -11,7 +11,7 @@ import Checkpoint from '../../../components/Checkpoint.astro';
 
 So far the tickets have come from a JSON file in a `/data` directory next to the server. That was fine for getting started, but it dodges a question every real deployment has to answer: when your tools read from an actual database, where does the database credential live?
 
-The obvious answer is `.env`, alongside the Linear API key. You already know how that story goes, because you read the comment block above that key in Chapter 0: too much power, one static secret on many laptops. Now the tickets move to [Supabase](https://supabase.com), and the key that reads them lives in your zone's vault, where the server borrows it for exactly one call at a time.
+The obvious answer is `.env`, alongside the Linear API key. You already know how that story goes, because you read the comment block above that key in Chapter 0: too much power, one static secret on many laptops. Now the tickets move to [Supabase](https://supabase.com), and the key that reads them lives in your Keycard vault, where the server borrows it for exactly one call at a time.
 
 This chapter, the identity you established in Chapter 3 begins to pay off on every single tool call. By the end, your audit log won't just show that your agent signed in. It'll show every read tool call, on your behalf.
 
@@ -52,7 +52,7 @@ npm install @supabase/supabase-js@2.108.2
 
 ## Add the Supabase URL to `.env`
 
-Your MCP client application's credentials are already in `.env` from Chapter 1. Now you'll use them. They authenticate your *application* to the zone's token endpoint, so Keycard knows which registered app is requesting an exchange. Chapter 2's bearer auth didn't need them because verifying incoming tokens only requires Keycard's public keys. Exchanging tokens takes more than that.
+Your MCP client application's credentials are already in `.env` from Chapter 1. Now you'll use them. They authenticate your *application* to Keycard's token endpoint, so Keycard knows which registered app is requesting an exchange. Chapter 2's bearer auth didn't need them because verifying incoming tokens only requires Keycard's public keys. Exchanging tokens takes more than that.
 
 The Supabase project URL is not a secret, so you can safely add it to `.env`:
 
@@ -97,7 +97,7 @@ export async function exchangeForCredential(subjectToken: string, resource: stri
 }
 ```
 
-The `AuthProvider` is constructed once with your app's identity and Keycard zone. Each tool call is still a separate exchange: `subjectToken` is the caller's bearer token, and `resource` identifies one registered resource, in this case Supabase. Keycard resolves the resource by exact string match, which is why `SUPABASE_URL` in `.env` has to match the identifier in Keycard character for character. `exchangeTokens` returns an `AccessContext` keyed by resource; `access(resource)` hands back that resource's token, or throws if the exchange failed.
+The `AuthProvider` is constructed once with your app's identity and Keycard. Each tool call is still a separate exchange: `subjectToken` is the caller's bearer token, and `resource` identifies one registered resource, in this case Supabase. Keycard resolves the resource by exact string match, which is why `SUPABASE_URL` in `.env` has to match the identifier in Keycard character for character. `exchangeTokens` returns an `AccessContext` keyed by resource; `access(resource)` hands back that resource's token, or throws if the exchange failed.
 
 In `src/tickets.ts`, one small function is added:
 
@@ -131,7 +131,7 @@ async ({ ticketId }, extra) => {
 The prompt touches `escalate-ticket.ts` even though Linear isn't this chapter's focus. Escalation starts by *reading the ticket*, and reads now happen as the caller. The Linear half of that tool (the API key, the verbatim PII) is still as risky as it was an hour ago. You'll fix this in Chapters 5 and 6.
 </Aside>
 
-You can delete `tickets.json` from the `data/` folder now because nothing reads it. Its five support tickets are still seedable from `data/seed.sql` in the `mcp-server/` reference folder, which is how the workshop's Supabase project was seeded. If you're doing this self-paced with your own Supabase project, run that `seed.sql` file in your Supabase SQL Editor before continuing.
+You can delete `tickets.json` from the `data/` folder now because nothing reads it. Its support tickets are still seedable from `data/seed.sql` in the `mcp-server/` reference folder, which is how the workshop's Supabase project was seeded. If you're doing this self-paced with your own Supabase project, run that `seed.sql` file in your Supabase SQL Editor before continuing.
 
 <Aside type="tip" title="Supabase secret key vs. connection string vs. OAuth">
 `supabase-js` talks to Supabase over HTTPS, so the secret key is a bearer-style credential that fits a throwaway per-request client. A Postgres connection string wants a long-lived connection pool, which is credential caching. The key is also the smaller blast radius (a scoped data-API credential, not raw SQL to the whole database). 
@@ -157,7 +157,7 @@ Restart the MCP server (`npm run dev`), then prompt it the same as before:
 Using the support-escalation tools, list the open support tickets.
 </AgentPrompt>
 
-The same five tickets come back, as expected. The tool's directive and output didn't change, but its source did. The tickets are now read from Supabase with a key your server held for milliseconds, on the authority of the token your agent got when you signed in.
+The same tickets come back, as expected. The tool's directive and output didn't change, but its source did. The tickets are now read from Supabase with a key your server held for milliseconds, on the authority of the token your agent got when you signed in.
 
 ## See token exchange in the audit log
 
@@ -186,7 +186,7 @@ Review what your agent tells you about where the tickets are now being read from
 Back in Chapter 0, everyone simultaneously reading tickets through this MCP server produced nothing: no log, no identity, and no way to ask "who read the ticket with the SSN in it?" Now the audit log tells the full story: the resource, the application, the agent, and the user.
 
 <Checkpoint>
-- `get_support_tickets` returns the five tickets from Supabase.
+- `get_support_tickets` returns the tickets from Supabase.
 - `.env` contains your app's client credentials and the Supabase URL but no database key.
 - Keycard's audit log shows one `credentials:issue` event on the Supabase resource per tool call, each carrying the two-identity chain that names you.
 - The local JSON file is gone.

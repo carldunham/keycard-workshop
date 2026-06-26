@@ -19,14 +19,14 @@ Remember the note from the end of the last chapter about helpful agents offering
 
 ## How the agent knows how to log in
 
-Remember the `401` from Chapter 2. That response included a `WWW-Authenticate` header pointing at your resource metadata, which points at Keycard. A well-behaved agentic client treats that as a set of instructions:
+Remember the `401` from Chapter 2. That response included a `WWW-Authenticate` header pointing at your resource metadata, which points at Keycard. A well-behaved agent treats that as a set of instructions:
 
 <Steps>
 
 1. Your agent calls your MCP server endpoint, gets the `401`, and reads the `WWW-Authenticate` header.
 2. It follows the header to your protected-resource metadata, which names Keycard as the authorization server.
 3. It reads Keycard's OAuth metadata, which advertises a **registration endpoint**. The agent registers *itself* as a client on the spot. This doesn't require a client ID or client secret because it's Dynamic Client Registration. This is why you didn't have to configure anything for your agent in Keycard in Chapter 1.
-4. Your agent opens your browser and prompts you to sign in with GitHub and approve access (this is the consent you set to *required* in Chapter 1).
+4. You're already logged into Keycard, so your agent opens your browser and prompts you to approve access (this is the consent you set to *required* in Chapter 1).
 5. Keycard returns a token scoped to your MCP server, the agent caches it, and *voilà*, you (and your agent) are in.
 
 </Steps>
@@ -111,7 +111,7 @@ Remember the `scopes_supported: ["read", "issues:create"]` you mounted in Chapte
 </TabItem>
 <TabItem label="Cursor">
 
-Cursor reaches your HTTP endpoint using the entry you added in Chapter 0, and runs the OAuth flow when the server requires it.
+Cursor reaches your HTTP endpoint using the entry you added in Chapter 0, and runs the OAuth flow when the server requires it. You may need to log out and back in again to trigger the connection flow.
 
 <Steps>
 
@@ -134,7 +134,7 @@ With the agent reconnected, prompt it the same way you did in Chapter 0:
 Using the support-escalation tools, list the open support tickets.
 </AgentPrompt>
 
-This time the call goes through with a token attached, and you get the five tickets back. The request is no longer anonymous. Behind the tool response is a token Keycard minted for *you*, scoped to your MCP server resource.
+This time the call goes through with a token attached, and you get the tickets back. The request is no longer anonymous. Behind the tool response is a token Keycard minted for *you*, scoped to your MCP server resource.
 
 <Aside type="note" title="Authentication and grants">
 The browser sign-in only interrupts you once. Keycard records your approval as a grant, and the agent caches the token, so later sessions reconnect silently until the grant or token expires. If you've signed into this resource before, you may not see a consent screen at all; Keycard honors the grant you already gave.
@@ -168,7 +168,7 @@ In the next chapter, your MCP server begins exchanging that authentication token
 
 <Checkpoint>
 - Your agent is connected through Keycard.
-- `get_support_tickets` returns the five tickets again (now with a token, not anonymously).
+- `get_support_tickets` returns the tickets again (now with a token, not anonymously).
 - Your Keycard audit log shows a `credentials:issue` event for your MCP resource with a two-identity chain naming you as the user.
 - The MCP server that rejected everyone in Chapter 2 now accepts you, specifically, and can prove your identity.
 </Checkpoint>

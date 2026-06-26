@@ -1,6 +1,6 @@
 ---
 title: "Chapter 7: Block overreach with policy"
-description: Write a zone policy that caps what your server can request for Linear, and watch it deny an over-reaching delete with the receipt in the audit log.
+description: Write a Keycard policy that caps what your server can request for Linear, and watch it deny an over-reaching delete with the receipt in the audit log.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -23,9 +23,9 @@ Before writing a policy, go look at the currently active default policies.
 <Console>
 <Steps>
 
-1. In [console.keycard.ai](https://console.keycard.ai), open **Policies**. The **Policy Sets** tab shows one set marked **Active Policy Set**: `default-zone-policies`. Every zone ships with these policies, and they've been granting access on every exchange in the workshop so far.
+1. In [console.keycard.ai](https://console.keycard.ai), open **Policies**. The **Policy Sets** tab shows one set marked **Active Policy Set**: `default-zone-policies`. Default policies are designed to enable new users to onboard quickly and enable agents to operate on their behalf. Once you are accustomed to the Keycard platform, you should introduce custom policies tailored to your environment. 
 
-2. Click on the policy set. There are three small, straightforward platform-managed policies:
+2. Click on the policy set. There are three small platform-managed policies:
 
    - **`default-app-delegation`**: permits an application `when { context.on_behalf == true }`. This permits any token exchange made on behalf of an authenticated user, for any resource, with any scopes.
    - **`default-app-direct-access`**: permits an application when `principal.dependencies.contains(resource)`. This permits direct access to resources that are in an application's dependency list.
@@ -89,7 +89,7 @@ Cedar is a powerful policy language. You can use the Visual editor and policy te
 
 ## Activate a new policy set
 
-Policies run as part of a **policy set**. Only one policy set can be active per Keycard zone. Your new set needs the three default policies *along with* your `limit-linear-scopes`. Otherwise, every other request in the zone gets denied.
+Policies run as part of a **policy set**. Only one policy set can be active per Keycard. Your new set needs the three default policies *along with* your `limit-linear-scopes`. Otherwise, every other request gets denied.
 
 <Console>
 <Steps>
@@ -99,7 +99,7 @@ Policies run as part of a **policy set**. Only one policy set can be active per 
 2. Click **Add policy...** and add **all four** policies: the three defaults (`default-app-delegation`, `default-app-direct-access`, `default-user-grants`) **plus** your new `limit-linear-scopes`.
 
    <Aside type="caution" title="Include your new policy and the default policies">
-   Activating a policy set *replaces* the previous active set entirely, so a set with only `limit-linear-scopes` leaves Keycard in a forbid-by-default state and denies **every** exchange. If that happens, see [Every exchange in the zone is denied after Chapter 7](/reference/troubleshooting/#every-exchange-in-the-zone-is-denied-after-chapter-7).
+   Activating a policy set *replaces* the previous active set entirely, so a set with only `limit-linear-scopes` leaves Keycard in a forbid-by-default state and denies **every** exchange. If that happens, see [Every exchange is denied after Chapter 7](/reference/troubleshooting/#every-exchange-is-denied-after-chapter-7).
    </Aside>
 
 3. Click **Publish as Candidate**, and confirm the publish. Policy sets are versioned and immutable once published; the candidate is version 1 of your new policy set.

@@ -8,9 +8,9 @@ import AgentPrompt from '../../../components/AgentPrompt.astro';
 import Terminal from '../../../components/Terminal.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-Right now anyone who can reach `localhost:8000` can call every tool, because the server has no way to identify the caller. You're going to put a Keycard bearer-token check in front of `/mcp`. After this, a request without a valid token gets a `401: Unauthorized` error, and the only way to get a valid token is to authenticate with your Keycard zone.
+Right now anyone who can reach `localhost:8000` can call every tool, because the server has no way to identify the caller. You're going to put a Keycard bearer-token check in front of `/mcp`. After this, a request without a valid token gets a `401: Unauthorized` error, and the only way to get a valid token is to authenticate with Keycard.
 
-We are not hand-rolling any of this. Verifying a JSON Web Token (JWT) properly means fetching the issuer's signing keys, checking the signature, the issuer, the audience, the expiry, and getting everything right. The `@keycardai/mcp` SDK does all of this, so this chapter teaches you to implement it correctly and understand what it's doing.
+Verifying a JSON Web Token (JWT) properly means fetching the issuer's signing keys, checking the signature, the issuer, the audience, the expiry, and getting everything right. The `@keycardai/mcp` SDK does all of this, so this chapter teaches you to implement it correctly and understand what it's doing.
 
 ## Keycard SDK middleware
 
@@ -36,14 +36,14 @@ npm install @keycardai/mcp@0.10.0
 Open `.env` and add two values from Chapter 1:
 
 ```sh title=".env"
-# The zone that issues and verifies tokens (your issuer URL).
-KEYCARD_URL=https://<your-zone-id>.keycard.cloud
+# The Keycard URL that issues and verifies tokens from Keycard > Settings.
+KEYCARD_URL=<your issuer URL>
 
-# This server's resource URI, exactly as you registered it in the zone.
+# This server's resource URI, exactly as you registered it in Keycard.
 MCP_RESOURCE_URL=http://localhost:8000/mcp
 ```
 
-`KEYCARD_URL` is the issuer your server trusts (no trailing slash). `MCP_RESOURCE_URL` is the audience your server requires. The next section shows why each is important.
+`KEYCARD_URL` is the issuer your MCP server trusts (no trailing slash). `MCP_RESOURCE_URL` is the audience your MCP server requires. The next section shows why each is important.
 
 ## Implement the middleware
 
@@ -104,16 +104,24 @@ app.post(
 );
 ```
 
-When done, the agent will prompt you to run `npm install @keycardai/mcp@0.10.0` in `support-escalation/` again to download the new Keycard SDK dependency. Do so before testing the server.
+When done, the agent will prompt you to run the following install in in `support-escalation/` again to download the new Keycard SDK dependency:
+
+<Terminal>
+```
+npm install @keycardai/mcp@0.10.0
+```
+</Terminal>
+
+Do so before testing the server.
 
 ## Issuers and audiences
 
 Inspect the `requireBearerAuth()` middleware in `support-escalation/src/server.ts`. This verifies two important things:
 
-- **`issuers`** rejects any token not signed by your Keycard zone. Without it, the middleware would accept any signed JWT from anywhere. (The SDK throws if you don't provide a verifier or `issuers`, precisely so you can't ship that mistake.)
+- **`issuers`** rejects any token not signed by Keycard. Without it, the middleware would accept any signed JWT from anywhere. (The SDK throws if you don't provide a verifier or `issuers`, precisely so you can't ship that mistake.)
 - **`audiences`** binds the token to *this* resource. Keycard mints tokens for more than one audience: you saw the prepopulated **Events API** and **OpenID Connect UserInfo** resources in Chapter 1, and a busier configuration might hold several MCP servers. A token minted for a different resource is signed, valid, and passes the issuer check, even if it should *not* call your tools. The audience check confirms the token's `aud` claim matches `http://localhost:8000/mcp` so a token meant for one resource can't be replayed against another.
 
-The key takeaway is to only trust *your* Keycard zone, and only accept tokens actually meant for *your* MCP server.
+The key takeaway is to only trust *your* Keycard, and only accept tokens actually meant for *your* MCP server.
 
 ## MCP server rejects anonymous calls
 
@@ -139,7 +147,13 @@ The `WWW-Authenticate` header is the metadata doing its job. It's not just a rej
 
 ## Locked out on purpose
 
-If you still have your agent connected from Chapter 0, try a tool call now. It will either fail, or the agent will helpfully inform you that you need an OAuth token to access the MCP server. The agent has no token, and the server now requires one. The endpoint that accepted anyone now accepts no one, until they can prove who they are.
+If you still have your agent connected from Chapter 0, try a tool call now:
+
+<AgentPrompt>
+Use support-escalation to list open tickets.
+</AgentPrompt>
+
+It will either fail, or the agent will helpfully inform you that you need an OAuth token to access the MCP server. The agent has no token, and the server now requires one. The endpoint that accepted anyone now accepts no one, until they can prove who they are.
 
 A valid token would get a `200` (you'll see that for yourself next chapter, when your agent logs in and reconnects).
 

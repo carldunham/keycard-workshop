@@ -11,7 +11,7 @@ Growing as we build and dry-run each chapter. Everything below has been hit (or 
 
 ### `invalid_target` during token exchange
 
-The `resource` you requested doesn't exactly match what's registered in your zone. Keycard does **exact string matching**, so for the MCP server that means the full URL **including `/mcp`**, and for Supabase it means the project URL with no trailing slash. The port has to match your local server too.
+The `resource` you requested doesn't exactly match what's registered in Keycard. Keycard does **exact string matching**, so for the MCP server that means the full URL **including `/mcp`**, and for Supabase it means the project URL with no trailing slash. The port has to match your local server too.
 
 ### Tool calls fail with "User consent is required."
 
@@ -31,11 +31,11 @@ The console shows it exactly once, at creation. Nothing is broken: open your app
 
 ### Exchanges keep failing even after you fixed the cause
 
-If token exchange failed once (a typo'd `KEYCARD_URL`, a Wi-Fi blip while reaching your zone) and now *every* exchange fails the same way even though the cause is gone, restart the server (`Ctrl+C`, `npm run dev`). The exchange client caches its first discovery attempt for the life of the process, including a failed one. Restarting clears it. As a rule of thumb, restart after any `.env` change anyway; the file is only read at startup.
+If token exchange failed once (a typo'd `KEYCARD_URL`, a Wi-Fi blip while reaching Keycard) and now *every* exchange fails the same way even though the cause is gone, restart the server (`Ctrl+C`, `npm run dev`). The exchange client caches its first discovery attempt for the life of the process, including a failed one. Restarting clears it. As a rule of thumb, restart after any `.env` change anyway; the file is only read at startup.
 
 ### `get_support_tickets` returns empty or errors after the Chapter 4 switch
 
-Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in your zone (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `mcp-server/` reference folder in the SQL Editor).
+Three usual suspects, in order: `SUPABASE_URL` doesn't exactly match the vault resource identifier in Keycard (exchange fails), the vault resource has no credential stored (the instructor's step, or yours if self-paced), or your own Supabase project was never seeded (run `data/seed.sql` from the `mcp-server/` reference folder in the SQL Editor).
 
 ### Audit log shows a scope that doesn't match your code
 
@@ -60,9 +60,9 @@ If restarting does't help, a previous server may still be holding the port. Look
 
 Two usual causes, in order. First: the new policy set was published but never **activated**. A candidate version decides nothing; check **Policies** → **Policy Sets** and confirm *your* set wears the Active badge, at the version that contains your cap. Second, and sneakier: the cap was written as a `permit` instead of a `forbid`. Cedar allows a request when any permit matches, and `default-app-delegation` permits every on-behalf exchange, so a permit-shaped "cap" sitting next to it never denies anything. Permits can't subtract; the chapter's policy is a `forbid` for exactly this reason.
 
-### Every exchange in the zone is denied after Chapter 7
+### Every exchange is denied after Chapter 7
 
-Your new policy set is missing the platform defaults. Activating a set replaces the previous set wholesale, so a set containing only your cap leaves the zone with no permits at all, and Cedar denies anything no permit allows. Edit your set (create a new version), add `default-user-grants`, `default-app-direct-access`, and `default-app-delegation` alongside `limit-linear-scopes`, publish, and activate.
+Your new policy set is missing the platform defaults. Activating a set replaces the previous set wholesale, so a set containing only your cap leaves Keycard with no permits at all, and Cedar denies anything no permit allows. Edit your set (create a new version), add `default-user-grants`, `default-app-direct-access`, and `default-app-delegation` alongside `limit-linear-scopes`, publish, and activate.
 
 ### Escalation breaks after Chapter 7
 

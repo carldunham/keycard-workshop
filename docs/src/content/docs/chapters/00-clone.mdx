@@ -68,6 +68,10 @@ The provided Linear API key accesses a shared workshop workspace. Anything you (
 
 The MCP server uses HTTP. Connect your agent.
 
+<Aside type="caution" title="Already have a Linear MCP server?">
+If your editor already has another Linear (or similar) MCP server configured, disable it for this workshop. Otherwise your agent may call *that* server instead of the one you're building, which is confusing and routes tool calls to the wrong place.
+</Aside>
+
 <Tabs syncKey="agent">
 <TabItem label="Claude Code">
 In your terminal, enter the following command:
@@ -143,7 +147,7 @@ Now test drive the MCP server. Ask your agent to look at the support queue and e
 Using the support-escalation tools, list the open support tickets. Then escalate the critical payment ticket (the one about double charges) to engineering with escalate_ticket.
 </AgentPrompt>
 
-Your agent calls `get_support_tickets`, reads five tickets, picks the critical double-charge one, and calls `escalate_ticket`. It creates a new issue in the shared Linear workspace. Open the link it gives you.
+Your agent calls `get_support_tickets`, reads the tickets, picks the critical double-charge one, and calls `escalate_ticket`. It creates a new issue in the shared Linear workspace. Open the link it gives you.
 
 <Aside type="note" title="If your agent hesitates before escalating">
 Some agents notice the sensitive data in that ticket and warn you, or offer to redact it first. Tell it to go ahead. Then notice what just happened: the agent *couldn't* redact anything even if you wanted it to. `escalate_ticket` only accepts a ticket ID, and the server then builds the issue content exactly as written. 
@@ -171,7 +175,13 @@ Look at the issue content. The ticket was copied in verbatim, so a customer's so
 
 ## Clean up after yourself
 
-Ask your agent to use the `delete_issue` tool on the issue you just filed. That trashes the issue in the shared workspace, and demonstrates the danger of API keys again: the same credential that *created* the issue can also *delete* it at will.
+Ask your agent to delete the issue you just filed:
+
+<AgentPrompt>
+Use the delete_issue tool to delete the support escalation issue you just filed.
+</AgentPrompt>
+
+That trashes the issue in the shared workspace, and demonstrates the danger of API keys again: the same credential that *created* the issue can also *delete* it at will.
 
 <Aside type="note" title="What Delete does in Linear">
 "Delete" here means **trash** because Linear soft-deletes the issue, so it moves to the workspace trash (recoverable) rather than vanishing. If you still have the issue open, it'll reload with a small "deleted" banner instead of a 404. Trash is all this tool can ever do; permanent deletion is a higher-privilege action, which is discussed in Chapter 7.
@@ -183,7 +193,7 @@ During the workshop, you'll close all of these security gaps, addressing one thi
 
 <Checkpoint>
 - Your agent is connected to the server.
-- `get_support_tickets` returns the five tickets.
+- `get_support_tickets` returns the tickets.
 - You've filed (and ideally trashed) a Linear issue in the shared workspace. 
 - You can point to all three security risks in the issue you created.
 </Checkpoint>

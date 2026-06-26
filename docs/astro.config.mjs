@@ -18,6 +18,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Workshop',
+			pagefind: false,
 			description:
 				'Build an LLM-enhanced MCP server protected by Keycard.',
 			// Custom holographic tile + wordmark, matching the Keycard console header.
