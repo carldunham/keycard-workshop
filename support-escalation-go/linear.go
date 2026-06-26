@@ -87,9 +87,47 @@ type CreatedIssue struct {
 	URL        string `json:"url"`
 }
 
+// getLabelIds resolves Linear label names to their IDs. Linear's issueCreate
+// matches labels by ID, not name, so names resolve at the last moment before the
+// create call.
+func getLabelIds(names []string) ([]string, error) {
+	apiKey, err := requireEnv("LINEAR_API_KEY")
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := linearRequest(apiKey,
+		`query LabelIds($names: [String!]!) {
+      issueLabels(filter: { name: { in: $names } }) {
+        nodes { id }
+      }
+    }`,
+		map[string]any{"names": names},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	var out struct {
+		IssueLabels struct {
+			Nodes []struct {
+				ID string `json:"id"`
+			} `json:"nodes"`
+		} `json:"issueLabels"`
+	}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(out.IssueLabels.Nodes))
+	for i, node := range out.IssueLabels.Nodes {
+		ids[i] = node.ID
+	}
+	return ids, nil
+}
+
 // createIssue creates a Linear issue in the workshop team. `priority` is a Linear
 // priority int (0 none, 1 urgent … 4 low).
-func createIssue(title, description string, priority int) (*CreatedIssue, error) {
+func createIssue(title, description string, priority int, labelIds []string) (*CreatedIssue, error) {
 	apiKey, err := requireEnv("LINEAR_API_KEY")
 	if err != nil {
 		return nil, err
@@ -111,6 +149,7 @@ func createIssue(title, description string, priority int) (*CreatedIssue, error)
 			"title":       title,
 			"description": description,
 			"priority":    priority,
+			"labelIds":    labelIds,
 		}},
 	)
 	if err != nil {

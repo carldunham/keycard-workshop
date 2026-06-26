@@ -73,10 +73,12 @@ type escalateTicketInput struct {
 }
 
 type escalateTicketOutput struct {
-	TicketID   string `json:"ticketId"`
-	IssueID    string `json:"issueId"`
-	Identifier string `json:"identifier"`
-	URL        string `json:"url"`
+	TicketID         string           `json:"ticketId"`
+	IssueID          string           `json:"issueId"`
+	Identifier       string           `json:"identifier"`
+	URL              string           `json:"url"`
+	MaskedText       string           `json:"maskedText"`
+	DetectedEntities []DetectedEntity `json:"detectedEntities"`
 }
 
 // Map the customer-reported severity to a Linear priority (0 none, 1 urgent … 4 low).
@@ -100,7 +102,8 @@ func registerEscalateTicket(server *mcp.Server) {
 		Name:  "escalate_ticket",
 		Title: "Escalate ticket to engineering",
 		Description: "Escalate a customer support ticket to the engineering team by creating a Linear issue from it. " +
-			"Use this when a ticket needs an engineering fix rather than a support workaround.",
+			"Use this when a ticket needs an engineering fix rather than a support workaround. " +
+			"The escalation is sanitized server-side: an engineering-facing title, a body with PII replaced by placeholders, and labels, all generated automatically.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in escalateTicketInput) (*mcp.CallToolResult, escalateTicketOutput, error) {
 		token := subjectTokenFromContext(ctx)
 		if token == "" {
@@ -114,25 +117,40 @@ func registerEscalateTicket(server *mcp.Server) {
 			return nil, escalateTicketOutput{}, fmt.Errorf("No support ticket found with id %s", in.TicketID)
 		}
 
-		title := fmt.Sprintf("[support-escalation] %s", ticket.Subject)
+		// Rewrite the ticket before it crosses the boundary. Past this line,
+		// nothing downstream ever sees the raw ticket.
+		masked, err := maskTicket(ctx, ticket.Subject, ticket.Body, token)
+		if err != nil {
+			return nil, escalateTicketOutput{}, err
+		}
+
+		// The "[case]" prefix is deterministic code, like the priority table; the
+		// title text is the model's case summary — judgment, like the labels.
+		title := fmt.Sprintf("[case] %s", masked.Title)
 		description := fmt.Sprintf(
-			"%s\n\n---\n\n**Customer:** %s (%s, %s)\n\n**Plan:** %s · **Severity:** %s\n\n**Support ticket:** %s",
-			ticket.Body,
-			ticket.CustomerName, ticket.Email, ticket.Phone,
+			"%s\n\n---\n\n**Plan:** %s · **Severity:** %s\n\n**Support ticket:** %s",
+			masked.MaskedText,
 			ticket.PlanTier, ticket.Severity,
 			ticket.ID,
 		)
 
-		issue, err := createIssue(title, description, priorityBySeverity[ticket.Severity])
+		labelIds, err := getLabelIds(masked.Labels)
+		if err != nil {
+			return nil, escalateTicketOutput{}, err
+		}
+
+		issue, err := createIssue(title, description, priorityBySeverity[ticket.Severity], labelIds)
 		if err != nil {
 			return nil, escalateTicketOutput{}, err
 		}
 
 		return jsonResult(escalateTicketOutput{
-			TicketID:   ticket.ID,
-			IssueID:    issue.ID,
-			Identifier: issue.Identifier,
-			URL:        issue.URL,
+			TicketID:         ticket.ID,
+			IssueID:          issue.ID,
+			Identifier:       issue.Identifier,
+			URL:              issue.URL,
+			MaskedText:       masked.MaskedText,
+			DetectedEntities: masked.DetectedEntities,
 		})
 	})
 }
