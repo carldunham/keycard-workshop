@@ -65,15 +65,22 @@ func main() {
 		&mcp.StreamableHTTPOptions{Stateless: true},
 	)
 
+	scopes := []string{"read", "issues:create"}
+
 	mux := http.NewServeMux()
 	// OAuth discovery: advertises the zone as issuer and the downstream Linear
-	// scopes. scopesSupported is advertised, not enforced — agents that don't
-	// request them still authenticate (issuer + audience binding is the gate).
+	// scopes, and proxies the zone's authorization-server metadata. scopesSupported
+	// is advertised, not enforced — agents that don't request them still
+	// authenticate (issuer + audience binding is the gate).
 	mux.Handle("/.well-known/", keycard.AuthMetadataHandler(
 		keycard.WithIssuer(keycardURL),
-		keycard.WithScopesSupported([]string{"read", "issues:create"}),
-		keycard.WithResourceName("Support Escalation MCP Server"),
+		keycard.WithScopesSupported(scopes),
+		keycard.WithResourceName(resourceName),
 	))
+	// Override just the protected-resource document so the advertised `resource`
+	// is the full MCP URL (MCP_RESOURCE_URL = the bound audience), not the bare
+	// origin the library emits. More specific than /.well-known/, so it wins here.
+	mux.Handle("/.well-known/oauth-protected-resource", protectedResourceMetadata(resourceURL, keycardURL, scopes))
 	// Protect /mcp: anonymous or invalid-token requests get 401 with a
 	// WWW-Authenticate challenge pointing at the metadata above.
 	mux.Handle("/mcp", keycard.RequireBearerAuth(verifier)(handler))

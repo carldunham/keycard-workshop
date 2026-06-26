@@ -25,9 +25,9 @@ This is the Go port of the workshop's [`support-escalation/`](../support-escalat
 - `KEYCARD_URL` — the trusted token **issuer**; signing keys are resolved from this zone's JWKS.
 - `MCP_RESOURCE_URL` — the **audience** a token must carry (`aud`) to be accepted.
 
-Anonymous or invalid-token requests get `401` with a `WWW-Authenticate` challenge pointing at `/.well-known/oauth-protected-resource`, which advertises the issuer and supported scopes (`read`, `issues:create`). Scopes are advertised, not enforced — issuer + audience binding is the gate.
+Anonymous or invalid-token requests get `401` with a `WWW-Authenticate` challenge pointing at `/.well-known/oauth-protected-resource`, which advertises the issuer, the resource identifier, and supported scopes (`read`, `issues:create`). Scopes are advertised, not enforced — issuer + audience binding is the gate.
 
-> **Note:** `credentials-go` derives the advertised PRM `resource` from the request origin (e.g. `http://localhost:8000`), not the `/mcp` path. Make sure `MCP_RESOURCE_URL` matches the `aud` your zone actually mints for this resource, or the audience check will reject otherwise-valid tokens.
+> **Why the metadata is partly hand-served:** `credentials-go` v0.4.0 derives the Protected Resource Metadata `resource` from the request origin (`http://host`), not the full MCP path (`http://host/mcp`) — its bearer challenge drops the path (RFC 9728 "path insertion" on the advertising side). Since the verifier binds the audience to `MCP_RESOURCE_URL` (`…/mcp`), the bare-origin resource would never match the minted `aud`. So `main.go` keeps the library for token verification and authorization-server metadata, but overrides just the protected-resource document (`metadata.go`) to advertise `resource = MCP_RESOURCE_URL`. Everything then lines up on `…/mcp`.
 
 ## Setup
 
