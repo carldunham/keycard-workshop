@@ -17,6 +17,10 @@ The `resource` you requested doesn't exactly match what's registered in Keycard.
 
 Your grant is older than one of the application's dependencies. This happens if a resource was added to the app *after* you signed in: the grant you approved doesn't cover the new resource, so exchanges for it are refused. The fix is to re-run the sign-in from Chapter 3 (in Claude Code, `/mcp` → re-authenticate; for `mcp-remote`, clear its cache under `~/.mcp-auth` and reconnect). The refreshed grant covers the app's current dependency list. If you did Chapter 1 in order, you'll never see this one, because all four dependencies existed before your first sign-in.
 
+### Escalation fails after login, or the issue lands in the wrong Linear workspace
+
+Linear ties each authorization to the workspace active in your browser at consent time; there's no workspace parameter you can set from the app or `.env`. Keycard records that choice as a **grant** and the agent caches the resulting token, so it silently reuses the wrong workspace on every later call, and `escalate_ticket` fails with "team not found" because your `LINEAR_TEAM_ID` belongs to a different workspace. To fix: revoke the Linear grant in [console.keycard.ai](https://console.keycard.ai) (**Grants**), switch to the correct workspace in Linear, then re-run the Chapter 3 sign-in to re-consent against the right one.
+
 ### Anonymous or expired-token calls get `401`
 
 Working as designed; that's Chapter 2 doing its job. If it's *your* authenticated agent getting the 401, its cached token may have expired: trigger the sign-in again and it'll mint a fresh one.

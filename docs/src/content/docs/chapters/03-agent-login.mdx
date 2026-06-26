@@ -41,6 +41,10 @@ If you've seen Keycard's **"Add to Coding Agent"** button in your Workshop MCP S
 
 Make sure your server is still running (`npm run dev` in `support-escalation/`). Then trigger authentication for your agent. Pick your tab below; the steps differ because each agent exposes the OAuth flow a little differently.
 
+<Aside type="caution" title="Sign into the keycard-workshop Linear workspace">
+Linear's consent screen authorizes whichever workspace your browser is currently signed into. If you belong to more than one, switch to the **keycard-workshop** workspace in Linear before approving. Approving the wrong Linear workspace binds your authorization incorrectly, and escalation tool calls will later fail with a "team not found" error because your `LINEAR_TEAM_ID` lives in a different workspace.
+</Aside>
+
 <Tabs syncKey="agent">
 <TabItem label="Claude Code">
 
