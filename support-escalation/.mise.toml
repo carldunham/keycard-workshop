@@ -1,0 +1,11 @@
+[settings]
+experimental = true
+
+[plugins]
+1password-env = "https://github.com/kujenga/mise-env-1password"
+
+[env]
+_.1password-env = { env_file = ".env.op" }
+
+LINEAR_TEAM_ID = "030eb113-b144-44f8-864f-c0507c21e80d"
+PORT = 8000
