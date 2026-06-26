@@ -58,6 +58,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Build the token-exchange provider from the app's own Keycard credentials.
+	if err := initAuthProvider(); err != nil {
+		slog.Error("initializing Keycard auth provider", "err", err)
+		os.Exit(1)
+	}
+
 	// Stateless Streamable HTTP: every request gets a fresh server, so there are
 	// no sessions to track (or leak) between requests.
 	handler := mcp.NewStreamableHTTPHandler(
@@ -82,8 +88,9 @@ func main() {
 	// origin the library emits. More specific than /.well-known/, so it wins here.
 	mux.Handle("/.well-known/oauth-protected-resource", protectedResourceMetadata(resourceURL, keycardURL, scopes))
 	// Protect /mcp: anonymous or invalid-token requests get 401 with a
-	// WWW-Authenticate challenge pointing at the metadata above.
-	mux.Handle("/mcp", keycard.RequireBearerAuth(verifier)(handler))
+	// WWW-Authenticate challenge pointing at the metadata above. withSubjectToken
+	// hands the verified caller's token down to the tools for per-request exchange.
+	mux.Handle("/mcp", keycard.RequireBearerAuth(verifier)(withSubjectToken(handler)))
 
 	port := os.Getenv("PORT")
 	if port == "" {

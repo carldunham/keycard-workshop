@@ -43,9 +43,13 @@ func registerGetTickets(server *mcp.Server) {
 		Description: "List open customer support tickets, or fetch a single ticket by its UUID. " +
 			"Use this to review the support queue and decide which tickets need to be escalated to engineering.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in getTicketsInput) (*mcp.CallToolResult, getTicketsOutput, error) {
+		token := subjectTokenFromContext(ctx)
+		if token == "" {
+			return nil, getTicketsOutput{}, fmt.Errorf("missing caller identity — is /mcp bearer-protected?")
+		}
 		var tickets []Ticket
 		if in.TicketID != nil {
-			ticket, err := getTicket(*in.TicketID)
+			ticket, err := getTicket(ctx, *in.TicketID, token)
 			if err != nil {
 				return nil, getTicketsOutput{}, err
 			}
@@ -54,7 +58,7 @@ func registerGetTickets(server *mcp.Server) {
 			}
 			tickets = []Ticket{*ticket}
 		} else {
-			loaded, err := loadTickets()
+			loaded, err := loadTickets(ctx, token)
 			if err != nil {
 				return nil, getTicketsOutput{}, err
 			}
@@ -98,7 +102,11 @@ func registerEscalateTicket(server *mcp.Server) {
 		Description: "Escalate a customer support ticket to the engineering team by creating a Linear issue from it. " +
 			"Use this when a ticket needs an engineering fix rather than a support workaround.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in escalateTicketInput) (*mcp.CallToolResult, escalateTicketOutput, error) {
-		ticket, err := getTicket(in.TicketID)
+		token := subjectTokenFromContext(ctx)
+		if token == "" {
+			return nil, escalateTicketOutput{}, fmt.Errorf("missing caller identity — is /mcp bearer-protected?")
+		}
+		ticket, err := getTicket(ctx, in.TicketID, token)
 		if err != nil {
 			return nil, escalateTicketOutput{}, err
 		}

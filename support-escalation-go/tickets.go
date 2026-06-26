@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
+	"io"
+	"net/http"
+	"net/url"
 )
 
 // Ticket is a customer support ticket. Structured fields are tame; the free-text
@@ -23,35 +25,69 @@ type Ticket struct {
 	Body         string `json:"body"`
 }
 
-// loadTickets reads all support tickets from the local datastore. The path is
-// resolved from the working directory (wherever you run the server), so the same
-// path works however it's launched.
-func loadTickets() ([]Ticket, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, err
-	}
-	raw, err := os.ReadFile(filepath.Join(cwd, "../support-escalation/data/tickets.json"))
-	if err != nil {
-		return nil, err
-	}
-	var tickets []Ticket
-	if err := json.Unmarshal(raw, &tickets); err != nil {
-		return nil, fmt.Errorf("parsing data/tickets.json: %w", err)
-	}
-	return tickets, nil
+// loadTickets reads all support tickets from Supabase, ordered by creation time.
+// The database secret is brokered per request through Keycard's vault using the
+// caller's bearer token; it is never cached.
+func loadTickets(ctx context.Context, subjectToken string) ([]Ticket, error) {
+	return querySupabase(ctx, subjectToken, url.Values{
+		"select": {"*"},
+		"order":  {"created_at.asc"},
+	})
 }
 
-// getTicket looks up a single ticket by UUID, returning nil if it doesn't exist.
-func getTicket(ticketID string) (*Ticket, error) {
-	tickets, err := loadTickets()
+// getTicket reads a single ticket by UUID, returning nil if it doesn't exist.
+func getTicket(ctx context.Context, ticketID, subjectToken string) (*Ticket, error) {
+	tickets, err := querySupabase(ctx, subjectToken, url.Values{
+		"select": {"*"},
+		"id":     {"eq." + ticketID},
+	})
 	if err != nil {
 		return nil, err
 	}
-	for i := range tickets {
-		if tickets[i].ID == ticketID {
-			return &tickets[i], nil
-		}
+	if len(tickets) == 0 {
+		return nil, nil
 	}
-	return nil, nil
+	return &tickets[0], nil
+}
+
+// querySupabase exchanges the caller's bearer token for the Supabase secret key
+// and runs one PostgREST query against the tickets table with it. A fresh key is
+// obtained for every call and discarded when it returns.
+func querySupabase(ctx context.Context, subjectToken string, query url.Values) ([]Ticket, error) {
+	supabaseURL, err := requireEnv("SUPABASE_URL")
+	if err != nil {
+		return nil, err
+	}
+	secretKey, err := exchangeForCredential(ctx, subjectToken, supabaseURL)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		supabaseURL+"/rest/v1/tickets?"+query.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("apikey", secretKey)
+	req.Header.Set("Authorization", "Bearer "+secretKey)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("Supabase returned %d: %s", resp.StatusCode, body)
+	}
+
+	var tickets []Ticket
+	if err := json.Unmarshal(body, &tickets); err != nil {
+		return nil, fmt.Errorf("parsing Supabase response: %w", err)
+	}
+	return tickets, nil
 }

@@ -10,3 +10,4 @@ _.1password-env = { env_file = ".env.op" }
 LINEAR_TEAM_ID = "030eb113-b144-44f8-864f-c0507c21e80d"
 MCP_RESOURCE_URL = "http://localhost:8000/mcp"
 PORT = 8000
+SUPABASE_URL = "https://tsfavofmgkbyuujubppe.supabase.co"
